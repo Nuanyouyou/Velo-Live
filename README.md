@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/hero-banner.png" alt="流帧直播 · Velo Live" width="100%" />
+  <img src="docs/screenshots/hero-banner.jpg" alt="流帧直播 · Velo Live" width="100%" />
 </p>
 
 <p align="center">
@@ -11,72 +11,111 @@
 </p>
 
 <p align="center">
-  <strong>流帧直播（Velo Live）</strong> 是一款免费开源、跨平台（Windows + Android）的多平台直播聚合与画质增强播放器。<br/>
-  以温润克制的 <strong>Atelier Cinema</strong> 影院美学打造统一体验：PC 端支持多显卡自适应 <strong>120fps AI 实时补帧</strong> 与原生高刷弹幕，Android 端专注轻量流畅的原生硬解观影。
+  <strong>流帧直播（Velo Live）</strong> 是一款免费开源、跨平台（Windows + Android）的多平台聚合直播与画质增强播放器。<br/>
+  双端统一采用温润克制的 <strong>Atelier Cinema 影院美学</strong>，告别杂乱网页与广告干扰，专注直播画面本身。
 </p>
 
 ---
 
-## ✨ 为什么选择 流帧直播 · Velo Live？
+## ⚡ 核心王牌：PC 端多显卡自适应 120fps AI 实时补帧
 
-- 🎨 **告别杂乱与割裂，双端统一温润影院美学**：内置「温润亚麻陶瓷（浅色）」与「丝绒暗影院（深色）」双主题，Windows 与 Android 共享一致的交互逻辑与视觉质感，专注直播画面本身。
-- ⚡ **PC 端真·120fps AI 实时补帧（N / A / I 全显卡自适应）**：基于纯 Rust 嵌入式后端与零侵入 `mpv` 播放内核，通过 Windows DXGI 自动识别本机显卡（NVIDIA RTX / AMD Radeon / Intel Arc / 核显），自动匹配 **TensorRT / DirectML / Vulkan / MVTools** 补帧后端，支持 **DRBA / RIFE / MVTools / RTX VSR** 与电竞 RCAS 锐化，将 60fps 游戏直播丝滑提升至 120fps。
-- 🚀 **开箱即用，告别折腾环境**：PC 端内置三步引擎配置向导（内嵌 Public Domain 7-Zip 26.04 解压核心 + 多镜像测速 + 6 线程分片断点续传），零侵入独立部署，不影响本机日常影音播放器配置。
-- 📱 **Android 原生丝滑体验**：纯 Kotlin + Jetpack Compose + Media3 ExoPlayer 打造，支持直播广场下拉刷新、竖屏/横屏无缝切换、横屏右侧「我的关注」常驻快切列表、系统画中画（PiP）小窗弹幕、左右滑动浅白磨砂亮度/音量条、弹幕关键词屏蔽与移动弱网连接自愈。
-- 🔒 **100% 本地直连，开源透明**：无后端转发服务器、无数据收集与追踪，所有直播流、弹幕及用户主动登录的平台凭证均仅保存在本机。
+市面上大多数聚合直播工具仅负责“把流放出来”，而 **流帧直播 · Velo Live（Windows PC 桌面端）** 围绕高刷显示器用户深度打造了开箱即用的 **实时 AI / 光流补帧管线**：
 
----
+- **60fps → 120fps 肉眼可见的丝滑提升**：内置 **DRBA（清晰 / 轻量）**、**RIFE v4.6**、**MVTools**、**RTX VSR 超分** 与 **电竞 RCAS 锐化**，在 CS2、英雄联盟、无畏契约、三角洲行动、3A 主机游戏等高速运动画面中大幅消除拖影与卡顿感，配合 **120Hz 亚像素 ASS 弹幕** 同步丝滑滚动。
+- **NVIDIA / AMD / Intel 全显卡自动适配**：软件启动时通过 Windows DXGI 自动探测显卡型号与主屏刷新率：
+  - **NVIDIA RTX 显卡**：自动匹配 `TensorRT FP16` 满血补帧与 `RTX VSR`；
+  - **AMD Radeon / Intel Arc 独显**：自动路由至免编译通用 `DirectML GPU` 补帧；
+  - **核显 / 轻薄本**：支持低开销 `MVTools CPU` 流畅倍帧或 `原画直出`。
+- **零侵入架构 + 三步自动部署向导**：通过运行时命令行与独立临时目录托管 `mpv`，**绝不修改**你本机原有的 `mpv_PlayKit` 配置；首次启动内置三步向导（多镜像并发测速 + 6 线程分片断点续传 + 内嵌 Public Domain 7-Zip 26.04 解压），无需手动折腾 Python 或插件环境。
 
-## 📸 界面预览
-
-### Windows PC 桌面端（浅色亚麻 / 深色丝绒）
-
-| 直播广场 · 温润亚麻浅色 | 直播广场 · 丝绒暗影院深色 |
-| :---: | :---: |
-| ![PC Discover Light](docs/screenshots/pc-discover-light.png) | ![PC Discover Dark](docs/screenshots/pc-discover-dark.png) |
-
-### Windows PC 直播间 · 1440p 60→120fps DRBA 实时补帧与高刷弹幕
-
-![PC Live Room 120fps](docs/screenshots/pc-liveroom.png)
-
-### Android 移动端（直播广场 · 竖屏实时弹幕 · 我的关注深色模式）
-
-![Android Showcase](docs/screenshots/android-showcase.png)
+> [!IMPORTANT]
+> **关于 Windows 桌面端与 Android 移动端的定位说明**  
+> - **Windows PC 桌面端**：支持 **多平台聚合 + 120fps AI / 光流实时补帧 + 一键无损录屏**，充分发挥桌面显卡算力与高刷屏优势。  
+> - **Android 移动端**：**不包含补帧功能**，专注于 **纯净、轻量、低功耗、无广告的多平台原生硬解聚合观影**，兼顾横竖屏操控手感、持续高并发弹幕与移动弱网稳定性。
 
 ---
 
-## 🎯 双端核心能力一览
+## 📸 实机页面与核心功能导览
+
+### 1. Windows PC · 直播广场（温润亚麻浅色）
+
+![Windows PC 直播广场浅色](docs/screenshots/pc-discover-light.jpg)
+
+- **可折叠暖调左侧导航栏**：一键切换「直播广场」「我的关注」「正在播放」，支持虎牙、斗鱼、B站快捷直达；底部集成「偏好设置」与浅/深外观滑块切换。
+- **顶部跨平台胶囊搜索**：输入房间号或直接粘贴任意平台直播间链接，自动识别平台并秒进房间。
+- **焦点赛事画报 + 分区精选网格**：顶部焦点大卡突出热门蓝光赛事与当前生效的补帧模式（如 `蓝光 50M` · `DRBA 120 AI 补帧`）；下方支持按热门分区流畅切换，卡片呈现实时热度、蓝光码率标签、所属分区与一键跳动关注。
+- **底部实时硬件状态条**：清晰展示当前识别的显卡、生效推理后端与显示器刷新率（如图中 `NVIDIA GeForce RTX 4060 Laptop GPU · TensorRT GPU · 180Hz`）。
+
+---
+
+### 2. Windows PC · 直播广场（丝绒暗影院深色）
+
+![Windows PC 直播广场深色](docs/screenshots/pc-discover-dark.jpg)
+
+- **低眩光暖炭暗黑配色**：针对夜间观赛与长时间看直播专门调校的「丝绒暗影院」深色材质，搭配温润琥珀金高亮，告别生硬刺眼的纯黑高对比。
+- **丝滑主题过渡**：支持在左下角、顶栏快捷图标或偏好设置中无缝切换浅色、深色或跟随 Windows 系统自动切换。
+
+---
+
+### 3. Windows PC · 120fps AI 补帧直播间（实机运行）
+
+![Windows PC 120fps 补帧直播间](docs/screenshots/pc-liveroom.jpg)
+
+- **实时画质与补帧帧率遥测**：直播间顶栏实时显示源分辨率、补帧前后帧率与码率（如图中 `1440p · 60→120fps · 3.8 Mbps`），按 `I` 键还可呼出完整视频监控浮窗。
+- **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、**一键无损录屏**（MPV 原生流直录 `.mkv`，零重编码）、音量控制、**线路与清晰度独立切换**、**`DRBA 120` 补帧模式热切**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
+- **多形态观影模式**：右下角快捷切换 **窗口全屏 (`T`)**、**置顶锁比例迷你小窗 (`P`)**、**真全屏悬浮 HUD (`F`)**，拖拽缩放零卡顿。
+- **右侧三合一抽屉 + 底部弹幕发送栏**：支持「聊天」「弹幕设置（字号/透明度/屏幕占比/粗体/描边/屏蔽词）」「画面调校（RCAS 锐化/色彩）」随时调节；右下角配备与左侧播控栏等高齐平的弹幕发送栏，发出的弹幕同步上屏 120Hz 飘屏与聊天流。
+
+---
+
+### 4. Windows PC · 偏好设置与硬件调校
+
+![Windows PC 偏好设置](docs/screenshots/pc-settings.jpg)
+
+- **清晰分类的左侧设置导航**：涵盖「常规与外观」「账号与高画质」「播放与补帧」「快捷键与硬件」「关于流帧直播」五大板块。
+- **可视化三卡片主题切换**：直观预览并切换「温润亚麻陶瓷」「丝绒暗影院」「跟随系统外观」。
+- **高度可定制体验**：自由设置启动默认页、默认平台与直播广场展示哪些平台（支持按需隐藏不常看的平台）；内置 **B站扫码登录**、**斗鱼 Cookie 指引**、**直连/系统/自定义代理切换** 以及一键硬件环境诊断复制。
+
+---
+
+### 5. Android 移动端 · 直播广场 / 竖屏直播间 / 我的关注
+
+![Android 移动端三屏联展](docs/screenshots/android-showcase.jpg)
+
+- **直播广场（左）**：延续桌面端温润亚麻浅色与丝绒深色双主题，支持 **下拉刷新** 即时剔除已下播房间、三平台滑块平滑切换、焦点大卡与精致双列小卡片，点击封面右上角爱心可一键关注。
+- **竖屏与横屏直播间（中）**：
+  - 竖屏支持 16:9 舞台上方画质/线路独立切换、实时飘屏弹幕与下方温润聊天卡片流，底部提供「弹幕设置」（字号/速度/**最低 10% 不透明度**/区域/**关键词屏蔽**）与快捷发弹幕栏；
+  - 横屏全屏支持左侧上下滑动调节屏幕亮度、右侧上下滑动调节音量（**加大版浅白半透明磨砂胶囊条**，不滑动时自动隐藏），右下角更配备 **「我的关注」常驻快切列表**，点选其他主播可原地丝滑切台且列表不收起；
+  - 支持系统 **画中画（PiP）小窗** 及「小窗显示弹幕」开关，并内置 **FLV 音频头 0ms 自动修复** 与 **IPv4 优先弱网断连自愈**。
+- **我的关注（右）**：实时同步各平台开播状态，顶部一览开播人数与横向头像光环一键直达，清晰区分「正在热播（绿点）」与「暂未开播（红点）」，无烦人底栏小红点打扰。
+
+---
+
+## 🎯 双端核心能力对比
 
 | 功能模块 | Windows PC 桌面端 (`LiveFlow/`) | Android 移动端 (`VeloAndroid/`) |
 | :--- | :--- | :--- |
-| **聚合平台** | 虎牙 / 斗鱼 / B站（广场分区、房间号与链接直达、我的关注；后续持续扩展） | 虎牙 / 斗鱼 / B站（广场下拉刷新、搜索直达、我的关注与实时开播检测） |
-| **播放引擎** | 原生 Win32 托管 `mpv --wid` + 纯 Rust 零拷贝本地流中继 | Media3 ExoPlayer + MediaCodec 原生硬解 + FLV 音频头 0ms 自动修复 |
-| **高帧与画质** | **DRBA 清晰/轻量、RIFE v4.6、MVTools、RTX VSR**、RCAS 锐化、自定义画面比例 | 原生蓝光/高帧率清晰度与多线路独立切换、自动/填充/拉伸比例切换 |
-| **实时弹幕** | 纯 Rust 原生 WebSocket + 120Hz ASS 亚像素弹幕 + 右侧聊天室与本地发送栏 | 纯 Kotlin RFC 6455 TLS WebSocket 持续弹幕、字号/速度/10%–100%不透明度/区域、**关键词屏蔽** |
-| **观影模式** | 窗口 / 窗口全屏 (`T`) / 真全屏 (`F`) / 置顶锁比例小窗 (`P`) / 实时画质监控 (`I`) / **一键无损录屏** | 竖屏 / 横屏全屏（**加大磨砂亮度与音量手势条** + **右侧常驻关注快切列表**）/ 系统 PiP 小窗（支持小窗弹幕） |
-| **账号与网络** | B站扫码登录 / 斗鱼 Cookie 指引（仅本机使用）、直连/系统/自定义代理模式 | B站扫码（支持单机存图相册扫码）& 手机网页登录、斗鱼网页登录、IPv4 优先与断网自愈重试 |
+| **聚合平台** | 虎牙 / 斗鱼 / B站（广场分区、房间号与链接直达、我的关注） | 虎牙 / 斗鱼 / B站（广场下拉刷新、搜索直达、我的关注与实时开播检测） |
+| **播放核心** | 原生 Win32 托管 `mpv --wid` + 纯 Rust 零拷贝本地流中继 | Media3 ExoPlayer + MediaCodec 原生硬解 + FLV 音频头 0ms 自动修复 |
+| **AI 120fps 补帧** | **支持**：DRBA 清晰/轻量、RIFE v4.6、MVTools、RTX VSR（N/A/I 卡自适应） | **不含补帧**（专注轻量、低功耗、纯净原生硬解观影） |
+| **实时弹幕** | 纯 Rust 原生 WebSocket + 120Hz ASS 亚像素弹幕 + 右侧聊天室与发送栏 | 纯 Kotlin RFC 6455 TLS WebSocket 持续弹幕、10%–100% 不透明度、**关键词屏蔽** |
+| **观影模式** | 窗口 / 窗口全屏 (`T`) / 真全屏 (`F`) / 置顶锁比例小窗 (`P`) / 画质监控 (`I`) / **一键无损录屏** | 竖屏 / 横屏全屏（**加大磨砂亮度与音量条** + **右侧常驻关注快切列表**）/ 系统 PiP 小窗弹幕 |
+| **账号与网络** | B站扫码登录 / 斗鱼 Cookie 指引（仅本机使用）、直连/系统/自定义代理 | B站扫码（支持单机存图相册扫码）& 手机网页登录、斗鱼网页登录、IPv4 优先与弱网自愈 |
 
 ---
 
-## 📦 下载与快速使用
+## 📦 下载与快速上手
 
-前往本仓库右侧 **[Releases](https://github.com/Nuanyouyou/Velo-Live/releases)** 页面下载对应平台的最新预编译包：
+前往本仓库右侧 **[Releases](https://github.com/Nuanyouyou/Velo-Live/releases)** 页面下载最新预编译安装包：
 
 | 平台 | 文件名 | 说明 |
 | :--- | :--- | :--- |
 | **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.0-win-x64-setup.exe` | 标准中文向导安装包，自动创建开始菜单与桌面快捷方式 |
-| **Windows x64（便携版）** | `Velo-Live-2.3.0-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，无需安装 |
-| **Android 8.0+（APK）** | `Velo-Live-1.5.0-android.apk` | 正式签名独立 APK，支持主流 Android 手机与平板 |
-
-### PC 端显卡补帧速查建议
-首次启动 PC 端时，**引擎配置向导**会自动识别你的显卡并给出推荐方案（默认安装至非 C 盘，可自由修改路径）：
-- **NVIDIA RTX 显卡**：推荐 `vsNV` 满血方案 → 优先使用 **DRBA 清晰补帧（TensorRT FP16）** 或 **RTX VSR**；
-- **AMD Radeon / Intel Arc 独显**：推荐标准 **DirectML** 方案 → 免编译开箱即用 **DRBA / RIFE 120fps**；
-- **核显 / 轻薄本**：可使用 **MVTools CPU 流畅补帧** 或 **原画直出** 低功耗观影。
-- 若本机已安装 [`hooke007/mpv_PlayKit`](https://github.com/hooke007/mpv_PlayKit)，向导会自动发现并一键关联，**无需重复下载**，且采用零侵入启动参数，绝不改动原有配置。
+| **Windows x64（绿色便携版）** | `Velo-Live-2.3.0-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
+| **Android 8.0+（正式签名 APK）** | `Velo-Live-1.5.0-android.apk` | 独立正式签名安装包，支持主流 Android 手机与平板 |
 
 ### PC 端常用快捷键
-- `F` / `F11` / 双击画面：进入或退出全屏　｜　`T`：窗口内全屏　｜　`P`：迷你置顶小窗
+- `F` / `F11` / 双击画面：切换或退出全屏　｜　`T`：窗口内全屏　｜　`P`：迷你置顶小窗
 - `Space`：暂停 / 恢复　｜　`M`：静音　｜　`D`：弹幕开关　｜　`I`：实时视频画质监控　｜　`Esc`：退出全屏
 
 ---
@@ -102,7 +141,7 @@ cd LiveFlow
 npm install
 npm run tauri build
 ```
-> 注：Release 构建请务必通过 `npm run tauri build`（或 `cargo build --release --features custom-protocol`）以启用内嵌前端资源。
+> 注：Release 构建请务必使用 `npm run tauri build`（或 `cargo build --release --features custom-protocol`）以启用内嵌前端资源。
 
 ### 2. 构建 Android 移动端
 前置依赖：JDK 17、Android SDK（API 35/36）、Gradle 8.13+。
@@ -117,9 +156,8 @@ gradle assembleRelease --no-daemon
 
 ## 🙏 开源组件与致谢
 
-本项目站在众多优秀开源项目的肩膀上，特此致谢：
 - [mpv](https://mpv.io/) & [hooke007/mpv_PlayKit](https://github.com/hooke007/mpv_PlayKit) — 强大的本地播放内核与 VapourSynth 补帧生态
-- [VapourSynth](https://www.vapoursynth.com/) / [k7sfunc](https://github.com/hooke007/mpv_PlayKit) / DRBA / RIFE / MVTools — 实时光流与 AI 补帧算法
+- [VapourSynth](https://www.vapoursynth.com/) / k7sfunc / DRBA / RIFE / MVTools — 实时光流与 AI 补帧算法
 - [7-Zip](https://www.7-zip.org/) (`7zr.exe`, Public Domain) — PC 端引擎向导多算法 7z 解压支持
 - [Tauri v2](https://tauri.app/) / [Rust](https://www.rust-lang.org/) / [Vue 3](https://vuejs.org/) / [Tailwind CSS](https://tailwindcss.com/)
 - [Jetpack Compose](https://developer.android.com/compose) / [AndroidX Media3](https://developer.android.com/media/media3) / [OkHttp](https://square.github.io/okhttp/) / [ZXing](https://github.com/zxing/zxing)
