@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 直播广场左上角同款流帧 Velo 电影取景框外框 -->
+    <path
+        android:pathData="M42.0,35.5 L66.0,35.5 A11.5,11.5 0 0 1 77.5,47.0 L77.5,61.0 A11.5,11.5 0 0 1 66.0,72.5 L42.0,72.5 A11.5,11.5 0 0 1 30.5,61.0 L30.5,47.0 A11.5,11.5 0 0 1 42.0,35.5 Z"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="35"
+                android:endX="78"
+                android:endY="73">
+                <item android:color="#E07D3E" android:offset="0.0" />
+                <item android:color="#C4622D" android:offset="0.55" />
+                <item android:color="#A84A1B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 左侧取景快门竖条 -->
+    <path
+        android:pathData="M43.2,46.4 L43.2,61.6"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="43"
+                android:startY="46"
+                android:endX="43"
+                android:endY="62">
+                <item android:color="#E07D3E" android:offset="0.0" />
+                <item android:color="#B85422" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 右侧流帧播放三角 -->
+    <path android:pathData="M51.8,47.5 Q51.8,45.3 53.7,46.3 L66.1,52.9 Q68.0,54.0 66.1,55.1 L53.7,61.7 Q51.8,62.7 51.8,60.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="52"
+                android:startY="45"
+                android:endX="68"
+                android:endY="62">
+                <item android:color="#E07D3E" android:offset="0.0" />
+                <item android:color="#C4622D" android:offset="0.55" />
+                <item android:color="#AD4E1F" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

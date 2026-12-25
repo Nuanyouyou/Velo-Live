@@ -1,0 +1,833 @@
+import { defineStore } from "pinia";
+import { ref, computed } from "vue";
+import { listen } from "@tauri-apps/api/event";
+import { api, tauriBridge, waitForBackend } from "../api/client";
+import {
+  ENGINE_OPTIONS,
+  PLATFORM_LIST,
+  PLATFORM_META,
+  detectPlatformFromInput,
+  type AppConfig,
+  type AspectMode,
+  type ChatMessage,
+  type DanmakuConfig,
+  type DoctorReport,
+  type DrawerTab,
+  type EngineConfig,
+  type EngineType,
+  type FavoriteRoom,
+  type InstallProgress,
+  type NavPage,
+  type PlatformType,
+  type PlayerTelemetry,
+  type RoomInfo,
+} from "../types";
+
+export const useAppStore = defineStore("app", () => {
+  const ready = ref(false);
+  const initError = ref("");
+  const activePage = ref<NavPage>("home");
+  const pageDirection = ref<"forward" | "backward">("forward");
+  const homeTab = ref<"favorites" | "discover">("discover");
+  const discoverPlatform = ref<PlatformType>("huya");
+  const discoverRoomCounts = ref<Record<PlatformType, number>>({
+    huya: 0,
+    douyu: 0,
+    bilibili: 0,
+  });
+  const leftRailCollapsed = ref(false);
+  const userLeftRailCollapsed = ref(false);
+  const drawerOpen = ref(true);
+  const drawerTab = ref<DrawerTab>("chat");
+  const theaterMode = ref(false);
+  const isFullscreen = ref(false);
+  const isWindowFullscreen = ref(false);
+  const isMiniMode = ref(false);
+  const miniPinned = ref(true);
+  const miniLockAspect = ref(true);
+  const statsMonitorVisible = ref(false);
+  const setupWizardOpen = ref(false);
+  const setupProgress = ref<InstallProgress | null>(null);
+
+  const PAGE_ORDER: Record<NavPage, number> = { home: 0, live: 1, settings: 2 };
+
+  function setActivePage(next: NavPage) {
+    if (activePage.value === next) return;
+    pageDirection.value = PAGE_ORDER[next] >= PAGE_ORDER[activePage.value] ? "forward" : "backward";
+    activePage.value = next;
+    // 进入直播间默认优雅收起左侧导航栏以完整保留方案 B 双层顶栏宽屏观赛视角；离开时恢复用户偏好
+    if (next === "live") {
+      leftRailCollapsed.value = true;
+    } else {
+      leftRailCollapsed.value = userLeftRailCollapsed.value;
+    }
+  }
+
+  function toggleLeftRail() {
+    leftRailCollapsed.value = !leftRailCollapsed.value;
+    if (activePage.value !== "live") {
+      userLeftRailCollapsed.value = leftRailCollapsed.value;
+    }
+  }
+
+  function navigateToDiscover(plat?: PlatformType) {
+    if (plat) {
+      discoverPlatform.value = plat;
+    }
+    homeTab.value = "discover";
+    setActivePage("home");
+  }
+
+  function navigateToFavorites() {
+    homeTab.value = "favorites";
+    setActivePage("home");
+  }
+
+  const config = ref<AppConfig>({
+    mpv_path: "D:\\mpv_PlayKit\\mpv.exe",
+    default_quality: "best",
+    close_behavior: "ask",
+    mini_always_on_top: true,
+    mini_lock_aspect: true,
+    default_platform: "huya",
+    default_home_tab: "discover",
+    discover_platforms: ["huya", "douyu", "bilibili"],
+    proxy_mode: "direct",
+    proxy_url: "",
+    auto_refresh_favorites: true,
+    bilibili_cookie: "",
+    douyu_cookie: "",
+    danmaku: {
+      enabled: true,
+      font_size: 34,
+      opacity: 0.47,
+      area_ratio: 0.27,
+      duration: 11.2,
+      max_active: 24,
+      bold: true,
+      outline: 1.0,
+      font_name: "Microsoft YaHei",
+      block_keywords: [],
+    },
+    visual: {
+      cs_tune: true,
+      rcas_sharpness: 0.85,
+      qcom_strength: 5.0,
+      saturation: 5,
+      contrast: 2,
+      brightness: 0,
+      volume: 100,
+      muted: false,
+      aspect_mode: "auto",
+    },
+    engine: {
+      engine: "drba",
+      gpu_backend: "auto",
+      gpu_device_id: -1,
+      hud_lock: true,
+      pre_clean_crosshair: true,
+      odd_sharpness: true,
+      vsr_scale: 1.3333333,
+    },
+  });
+
+  const favorites = ref<FavoriteRoom[]>([]);
+  const favoritesLoading = ref(false);
+  const doctor = ref<DoctorReport | null>(null);
+  const doctorLoading = ref(false);
+
+  const currentRoom = ref<RoomInfo | null>(null);
+  const lastAttemptedRoom = ref<{ platform: PlatformType; room_id: string } | null>(null);
+  const selectedQuality = ref("best");
+  const playerState = ref<string>("idle");
+  const statusMessage = ref<string>("");
+  const isRecording = ref(false);
+  const recordingPath = ref("");
+  const chatMessages = ref<ChatMessage[]>([]);
+  const toastMessage = ref<string>("");
+  let toastTimer: number | null = null;
+
+  const telemetry = ref<PlayerTelemetry>({
+    state: "idle",
+    room_id: "",
+    engine: "drba",
+    quality: "best",
+    line_name: "",
+    quality_label: "",
+    src_fps: 0,
+    out_fps: 0,
+    display_fps: 0,
+    width: 0,
+    height: 0,
+    bitrate_mbps: 0,
+    dropped_frames: 0,
+    decoder_dropped: 0,
+    cache_sec: 0,
+    avsync_ms: 0,
+    video_codec: "",
+    pixel_format: "",
+    hwdec: "",
+    colormatrix: "",
+    audio_info: "",
+    volume: 100,
+    muted: false,
+    paused: false,
+  });
+
+  let ws: WebSocket | null = null;
+  let dmDebounce: number | null = null;
+  let visualDebounce: number | null = null;
+
+  const isFavorited = computed(() => {
+    if (!currentRoom.value) return false;
+    return favorites.value.some(
+      (f) =>
+        f.platform === currentRoom.value?.platform &&
+        f.room_id === currentRoom.value?.room_id
+    );
+  });
+
+  // 按当前显卡与运行库能力动态整理引擎选项（隐藏不支持的 RTX VSR / 未安装的 SVPflow）
+  const adaptiveEngineOptions = computed(() => {
+    const availList = doctor.value?.available_engines || [];
+    const byId = new Map(availList.map((a) => [a.id, a]));
+    const cur = config.value.engine.engine;
+    return ENGINE_OPTIONS.filter((opt) => {
+      const meta = byId.get(opt.id);
+      if (!meta) return opt.id !== "svp";
+      if (opt.id === "svp" && !meta.available && cur !== "svp") return false;
+      if (opt.id === "vsr" && !meta.available && cur !== "vsr") return false;
+      return true;
+    }).map((opt) => {
+      const meta = byId.get(opt.id);
+      return {
+        ...opt,
+        available: meta ? meta.available : true,
+        recommended: meta ? meta.recommended : false,
+        backend: meta ? meta.backend : "",
+        backend_label: meta ? meta.backend_label : "",
+        reason: meta ? meta.reason : "",
+      };
+    });
+  });
+
+  // 按用户在设置中勾选的「直播广场显示平台」动态筛选展示列表（保底至少 1 个平台）
+  const enabledDiscoverPlatforms = computed(() => {
+    const raw = config.value.discover_platforms;
+    if (!raw || !raw.length) return PLATFORM_LIST;
+    const set = new Set(raw);
+    const filtered = PLATFORM_LIST.filter((p) => set.has(p.id));
+    return filtered.length ? filtered : PLATFORM_LIST;
+  });
+
+  function showToast(msg: string, ms = 2400) {
+    toastMessage.value = msg;
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastMessage.value = "";
+    }, ms);
+  }
+
+  async function init() {
+    try {
+      const info = await waitForBackend();
+      config.value = await api.getConfig();
+      // 每次启动默认直接打开「直播广场」页面
+      homeTab.value = "discover";
+      const enabledPlats = enabledDiscoverPlatforms.value;
+      const prefPlat = config.value.default_platform || "huya";
+      discoverPlatform.value = enabledPlats.some((p) => p.id === prefPlat)
+        ? prefPlat
+        : enabledPlats[0]?.id || "huya";
+      favorites.value = await api.listFavorites(false);
+      connectWs(info.wsUrl);
+      if (tauriBridge.isTauri()) {
+        await listen<boolean>("liveflow://fullscreen-changed", (event) => {
+          isFullscreen.value = Boolean(event.payload);
+        });
+        await listen<boolean>("velo://window-fs-changed", (event) => {
+          isWindowFullscreen.value = Boolean(event.payload);
+        });
+        await listen<boolean>("velo://mini-changed", (event) => {
+          isMiniMode.value = Boolean(event.payload);
+        });
+        await listen<boolean>("velo://mini-pinned-changed", (event) => {
+          miniPinned.value = Boolean(event.payload);
+        });
+        await listen<boolean>("velo://mini-lock-aspect-changed", (event) => {
+          miniLockAspect.value = Boolean(event.payload);
+        });
+        await listen<boolean>("velo://stats-visible-changed", (event) => {
+          statsMonitorVisible.value = Boolean(event.payload);
+        });
+        await listen<string>("velo://player-action", (event) => {
+          handleContextAction(event.payload);
+        });
+      }
+      miniPinned.value = config.value.mini_always_on_top ?? true;
+      miniLockAspect.value = config.value.mini_lock_aspect ?? true;
+      ready.value = true;
+      if (config.value.auto_refresh_favorites !== false) {
+        refreshFavorites();
+      }
+      await runDoctor();
+      // 首次启动或未检测到本地 MPV 核心时自动弹出引擎安装与配置向导；已就绪用户零打扰
+      if (doctor.value && !doctor.value.mpv_found) {
+        setupWizardOpen.value = true;
+      }
+    } catch (err) {
+      initError.value = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function connectWs(wsUrl: string) {
+    if (ws) {
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+    }
+    ws = new WebSocket(wsUrl);
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "danmaku.message") {
+          chatMessages.value.push(msg.data as ChatMessage);
+          if (chatMessages.value.length > 260) {
+            chatMessages.value.splice(0, chatMessages.value.length - 200);
+          }
+        } else if (msg.type === "player.state") {
+          playerState.value = msg.data.state;
+          statusMessage.value = msg.data.message || "";
+          if (["idle", "offline", "error"].includes(msg.data.state)) {
+            isRecording.value = false;
+            recordingPath.value = "";
+          }
+        } else if (msg.type === "player.recording") {
+          isRecording.value = Boolean(msg.data?.recording);
+          recordingPath.value = String(msg.data?.path || "");
+        } else if (msg.type === "player.telemetry") {
+          const prevW = telemetry.value.width;
+          const prevH = telemetry.value.height;
+          telemetry.value = msg.data as PlayerTelemetry;
+          config.value.visual.volume = Math.max(0, Math.min(100, telemetry.value.volume));
+          config.value.visual.muted = telemetry.value.muted;
+          if (
+            telemetry.value.width > 64 &&
+            telemetry.value.height > 64 &&
+            (telemetry.value.width !== prevW || telemetry.value.height !== prevH)
+          ) {
+            tauriBridge.setVideoAspect(telemetry.value.width, telemetry.value.height);
+          }
+        } else if (msg.type === "player.shortcut") {
+          handleMpvShortcut(msg.data.action);
+        } else if (msg.type === "setup.progress") {
+          setupProgress.value = msg.data as InstallProgress;
+        } else if (msg.type === "setup.completed") {
+          if (msg.data?.config) {
+            config.value = msg.data.config as AppConfig;
+          }
+          if (msg.data?.doctor) {
+            doctor.value = msg.data.doctor as DoctorReport;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+    ws.onclose = () => {
+      window.setTimeout(() => {
+        if (ready.value) connectWs(wsUrl);
+      }, 2000);
+    };
+  }
+
+  async function toggleStatsMonitor(force?: boolean) {
+    const next = force !== undefined ? force : !statsMonitorVisible.value;
+    statsMonitorVisible.value = next;
+    await tauriBridge.setStatsMonitorVisible(next);
+  }
+
+  async function handleContextAction(action: string) {
+    if (action === "toggle_stats") {
+      await toggleStatsMonitor();
+    } else if (action === "toggle_pause") {
+      updateVisualLive({ paused: !telemetry.value.paused }, true);
+    } else if (action === "toggle_mute") {
+      updateVisualLive({ muted: !config.value.visual.muted }, true);
+    } else if (action === "toggle_danmaku") {
+      updateDanmakuLive({ enabled: !config.value.danmaku.enabled }, true);
+    } else if (action === "toggle_fullscreen") {
+      await setFullscreen(!isFullscreen.value);
+    } else if (action === "toggle_window_fs") {
+      await setWindowFullscreen(!isWindowFullscreen.value);
+    } else if (action === "toggle_mini") {
+      await setMiniMode(!isMiniMode.value);
+    } else if (action === "cycle_aspect") {
+      const order: AspectMode[] = ["auto", "fill", "stretch", "16:9", "4:3"];
+      const cur = config.value.visual.aspect_mode || "auto";
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      updateVisualLive({ aspect_mode: next }, true);
+      const labelMap: Record<AspectMode, string> = {
+        auto: "自动（原始比例）",
+        fill: "填充（等比铺满）",
+        stretch: "拉伸（强制铺满）",
+        "16:9": "强制 16:9",
+        "4:3": "强制 4:3",
+      };
+      showToast(`画面比例：${labelMap[next]}`, 1500);
+    } else if (action === "sync_config") {
+      try {
+        config.value = await api.getConfig();
+        miniPinned.value = config.value.mini_always_on_top ?? true;
+        miniLockAspect.value = config.value.mini_lock_aspect ?? true;
+      } catch {
+        // ignore
+      }
+    } else if (action === "sync_player") {
+      try {
+        config.value = await api.getConfig();
+        const st = await api.getPlayerStatus();
+        if (st.selected_quality) selectedQuality.value = st.selected_quality;
+        if (st.engine?.engine) config.value.engine = st.engine;
+        if (currentRoom.value && st.stream_lines?.length) {
+          currentRoom.value.stream_lines = st.stream_lines;
+        }
+      } catch {
+        // ignore
+      }
+    } else if (action === "reload_stream" && currentRoom.value) {
+      await openRoom(
+        currentRoom.value.room_id,
+        selectedQuality.value,
+        currentRoom.value.platform
+      );
+    } else if (action === "stop_and_home") {
+      await stopRoom(true);
+    }
+  }
+
+  async function handleMpvShortcut(action: string) {
+    if (action === "toggle_fullscreen") {
+      await setFullscreen(!isFullscreen.value);
+    } else if (action === "exit_fullscreen") {
+      if (isFullscreen.value) {
+        await setFullscreen(false);
+      } else if (isWindowFullscreen.value) {
+        await setWindowFullscreen(false);
+      }
+    } else if (action === "toggle_window_fs") {
+      await setWindowFullscreen(!isWindowFullscreen.value);
+    } else if (action === "toggle_stats") {
+      await toggleStatsMonitor();
+    } else if (action === "toggle_mini") {
+      await setMiniMode(!isMiniMode.value);
+    }
+  }
+
+  async function setFullscreen(val: boolean) {
+    isFullscreen.value = val;
+    await tauriBridge.setFullscreen(val);
+  }
+
+  async function setWindowFullscreen(val: boolean) {
+    if (val && !currentRoom.value) {
+      showToast("请先打开一个直播间再切换窗口全屏");
+      return;
+    }
+    isWindowFullscreen.value = val;
+    await tauriBridge.setWindowFullscreen(val);
+  }
+
+  async function setMiniMode(val: boolean) {
+    if (val && !currentRoom.value) {
+      showToast("请先打开一个直播间再切换小窗");
+      return;
+    }
+    const pinned = config.value.mini_always_on_top ?? true;
+    const lockAspect = config.value.mini_lock_aspect ?? true;
+    isMiniMode.value = val;
+    miniPinned.value = pinned;
+    miniLockAspect.value = lockAspect;
+    await tauriBridge.setMiniMode(val, pinned, lockAspect);
+  }
+
+  async function requestCloseApp() {
+    if (!tauriBridge.isTauri()) return;
+    const behavior = config.value.close_behavior || "ask";
+    if (behavior === "exit") {
+      await tauriBridge.closeApp();
+    } else if (behavior === "minimize") {
+      await tauriBridge.minimizeMainApp();
+    } else {
+      await tauriBridge.showCloseDialog();
+    }
+  }
+
+  async function refreshFavorites() {
+    favoritesLoading.value = true;
+    try {
+      favorites.value = await api.listFavorites(true);
+    } catch {
+      // ignore network flake
+    } finally {
+      favoritesLoading.value = false;
+    }
+  }
+
+  async function runDoctor() {
+    doctorLoading.value = true;
+    try {
+      doctor.value = await api.getDoctor();
+    } catch (err) {
+      showToast(`环境体检失败: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      doctorLoading.value = false;
+    }
+  }
+
+  async function openRoom(
+    rawInput: string,
+    quality?: string,
+    platformHint: PlatformType = "huya"
+  ) {
+    const cleaned = rawInput.trim();
+    if (!cleaned) return;
+    if (doctor.value && !doctor.value.mpv_found) {
+      setupWizardOpen.value = true;
+      showToast("请先完成 MPV 播放引擎安装或关联本地 mpv.exe", 3200);
+      return;
+    }
+    const platform = detectPlatformFromInput(cleaned, platformHint);
+    const pShort = PLATFORM_META[platform].short;
+    lastAttemptedRoom.value = { platform, room_id: cleaned };
+    setActivePage("live");
+    chatMessages.value = [];
+    currentRoom.value = null;
+    telemetry.value = {
+      ...telemetry.value,
+      state: "resolving",
+      src_fps: 0,
+      out_fps: 0,
+      width: 0,
+      height: 0,
+      bitrate_mbps: 0,
+    };
+    playerState.value = "resolving";
+    statusMessage.value = `正在连接${pShort}房间 ${cleaned}...`;
+
+    try {
+      const hwnd = await tauriBridge.getViewportHwnd();
+      const res = await api.startPlayer({
+        platform,
+        room_id: cleaned,
+        quality: quality || config.value.default_quality || "best",
+        hwnd,
+        engine: config.value.engine,
+        visual: config.value.visual,
+        danmaku: config.value.danmaku,
+      });
+      currentRoom.value = res.room;
+      selectedQuality.value = res.selected_quality;
+      if (res.warning) {
+        showToast(res.warning, 5600);
+      }
+    } catch (err) {
+      currentRoom.value = null;
+      playerState.value = "offline";
+      statusMessage.value = err instanceof Error ? err.message : String(err);
+      showToast(statusMessage.value, 3500);
+    }
+  }
+
+  async function stopRoom(returnToHome = false) {
+    if (isMiniMode.value) {
+      await setMiniMode(false);
+    }
+    if (isWindowFullscreen.value) {
+      await setWindowFullscreen(false);
+    }
+    if (isFullscreen.value) {
+      await setFullscreen(false);
+    }
+    if (statsMonitorVisible.value) {
+      await toggleStatsMonitor(false);
+    }
+    await tauriBridge.hideContextMenu();
+    await tauriBridge.setViewportBounds(0, 0, 0, 0, false);
+    await api.stopPlayer();
+    isRecording.value = false;
+    recordingPath.value = "";
+    playerState.value = "idle";
+    statusMessage.value = "";
+    currentRoom.value = null;
+    lastAttemptedRoom.value = null;
+    chatMessages.value = [];
+    telemetry.value = {
+      ...telemetry.value,
+      state: "idle",
+      src_fps: 0,
+      out_fps: 0,
+      width: 0,
+      height: 0,
+      bitrate_mbps: 0,
+    };
+    if (returnToHome) {
+      setActivePage("home");
+      refreshFavorites();
+    }
+  }
+
+  async function switchEngine(nextEngine: EngineConfig, quality?: string) {
+    config.value.engine = { ...nextEngine };
+    if (!currentRoom.value) {
+      await api.saveConfig(config.value);
+      showToast("已保存默认补帧引擎设置");
+      return;
+    }
+    playerState.value = "resolving";
+    statusMessage.value = "正在切换引擎并重载画面...";
+    try {
+      const hwnd = await tauriBridge.getViewportHwnd();
+      const res = await api.reloadEngine({
+        engine: nextEngine,
+        quality: quality || selectedQuality.value,
+        hwnd,
+      });
+      selectedQuality.value = res.selected_quality;
+      if (currentRoom.value) {
+        if (res.qualities?.length) currentRoom.value.qualities = res.qualities;
+        if (res.stream_lines?.length) currentRoom.value.stream_lines = res.stream_lines;
+      }
+      showToast("切换完成");
+    } catch (err) {
+      showToast(`切换失败: ${err instanceof Error ? err.message : String(err)}`, 3200);
+    }
+  }
+
+  function updateDanmakuLive(patch: Partial<DanmakuConfig>, immediate = false) {
+    config.value.danmaku = { ...config.value.danmaku, ...patch };
+    const push = async () => {
+      try {
+        await api.patchDanmaku(config.value.danmaku);
+      } catch {
+        // ignore
+      }
+    };
+    if (dmDebounce) window.clearTimeout(dmDebounce);
+    if (immediate) {
+      push();
+    } else {
+      dmDebounce = window.setTimeout(push, 45);
+    }
+  }
+
+  function updateVisualLive(
+    patch: {
+      volume?: number;
+      muted?: boolean;
+      paused?: boolean;
+      saturation?: number;
+      contrast?: number;
+      brightness?: number;
+      rcas_sharpness?: number;
+      qcom_strength?: number;
+      aspect_mode?: AspectMode;
+    },
+    immediate = false
+  ) {
+    if (patch.volume !== undefined) {
+      const clamped = Math.max(0, Math.min(100, Math.round(patch.volume)));
+      patch = { ...patch, volume: clamped };
+      config.value.visual.volume = clamped;
+    }
+    if (patch.muted !== undefined) config.value.visual.muted = patch.muted;
+    if (patch.saturation !== undefined) config.value.visual.saturation = patch.saturation;
+    if (patch.contrast !== undefined) config.value.visual.contrast = patch.contrast;
+    if (patch.brightness !== undefined) config.value.visual.brightness = patch.brightness;
+    if (patch.rcas_sharpness !== undefined) config.value.visual.rcas_sharpness = patch.rcas_sharpness;
+    if (patch.qcom_strength !== undefined) config.value.visual.qcom_strength = patch.qcom_strength;
+    if (patch.aspect_mode !== undefined) config.value.visual.aspect_mode = patch.aspect_mode;
+    if (patch.paused !== undefined) telemetry.value.paused = patch.paused;
+
+    const push = async () => {
+      try {
+        await api.patchVisual(patch);
+      } catch {
+        // ignore
+      }
+    };
+    if (visualDebounce) window.clearTimeout(visualDebounce);
+    if (immediate) {
+      push();
+    } else {
+      visualDebounce = window.setTimeout(push, 45);
+    }
+  }
+
+  function favKey(platform: string, roomId: string): string {
+    return `${platform || "huya"}:${roomId}`;
+  }
+
+  function mergeFavoriteLiveInfo(rawList: FavoriteRoom[], overrideRoom?: RoomInfo | null): FavoriteRoom[] {
+    const cache = new Map<string, RoomInfo | null | undefined>();
+    for (const f of favorites.value) {
+      if (f.live_info) cache.set(favKey(f.platform, f.room_id), f.live_info);
+    }
+    if (overrideRoom) {
+      cache.set(favKey(overrideRoom.platform, overrideRoom.room_id), { ...overrideRoom });
+    }
+    return rawList.map((item) => ({
+      ...item,
+      live_info: item.live_info ?? cache.get(favKey(item.platform, item.room_id)) ?? null,
+    }));
+  }
+
+  async function toggleFavoriteCurrent() {
+    if (!currentRoom.value) return;
+    if (isFavorited.value) {
+      const raw = await api.removeFavorite(currentRoom.value.room_id, currentRoom.value.platform);
+      favorites.value = mergeFavoriteLiveInfo(raw);
+      showToast("已取消关注");
+    } else {
+      const roomSnapshot = { ...currentRoom.value, is_live: true };
+      const raw = await api.addFavorite({
+        platform: roomSnapshot.platform,
+        room_id: roomSnapshot.room_id,
+        alias: roomSnapshot.title,
+        streamer: roomSnapshot.streamer,
+        avatar: roomSnapshot.avatar,
+      });
+      favorites.value = mergeFavoriteLiveInfo(raw, roomSnapshot);
+      showToast("已加入我的关注");
+      refreshFavorites();
+    }
+  }
+
+  async function addFavoriteById(roomId: string, platformHint: PlatformType = "huya") {
+    const cleaned = roomId.trim();
+    if (!cleaned) return;
+    const platform = detectPlatformFromInput(cleaned, platformHint);
+    const raw = await api.addFavorite({ platform, room_id: cleaned });
+    favorites.value = mergeFavoriteLiveInfo(raw);
+    showToast(`已关注${PLATFORM_META[platform].short}房间 ${cleaned}`);
+    refreshFavorites();
+  }
+
+  async function removeFavoriteById(roomId: string, platform: PlatformType = "huya") {
+    const raw = await api.removeFavorite(roomId, platform);
+    favorites.value = mergeFavoriteLiveInfo(raw);
+    showToast(`已取消关注房间 ${roomId}`);
+  }
+
+  async function toggleFavoriteRoom(meta: {
+    platform: PlatformType;
+    room_id: string;
+    alias?: string;
+    streamer?: string;
+    avatar?: string;
+  }) {
+    const exists = favorites.value.some(
+      (f) => f.platform === meta.platform && f.room_id === meta.room_id
+    );
+    if (exists) {
+      await removeFavoriteById(meta.room_id, meta.platform);
+    } else {
+      const raw = await api.addFavorite({
+        platform: meta.platform,
+        room_id: meta.room_id,
+        alias: meta.alias || "",
+        streamer: meta.streamer || "",
+        avatar: meta.avatar || "",
+      });
+      favorites.value = mergeFavoriteLiveInfo(raw);
+      showToast(`已关注 ${meta.streamer || meta.room_id}`);
+    }
+  }
+
+  async function toggleRecording() {
+    if (!currentRoom.value && !isRecording.value) return;
+    try {
+      const res = await api.toggleRecord();
+      isRecording.value = Boolean(res.recording);
+      recordingPath.value = res.path || "";
+      if (res.recording) {
+        showToast(`开始无损录屏：${res.path}`, 3400);
+      } else {
+        showToast(`录屏已保存：${res.path}`, 4200);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "切换录屏失败", 3200);
+    }
+  }
+
+  async function saveGlobalConfig(next: AppConfig) {
+    config.value = await api.saveConfig(next);
+    showToast("全局设置已保存");
+  }
+
+  return {
+    ready,
+    initError,
+    activePage,
+    pageDirection,
+    homeTab,
+    discoverPlatform,
+    discoverRoomCounts,
+    leftRailCollapsed,
+    toggleLeftRail,
+    navigateToDiscover,
+    navigateToFavorites,
+    setActivePage,
+    drawerOpen,
+    drawerTab,
+    theaterMode,
+    isFullscreen,
+    isWindowFullscreen,
+    isMiniMode,
+    miniPinned,
+    miniLockAspect,
+    statsMonitorVisible,
+    setupWizardOpen,
+    setupProgress,
+    adaptiveEngineOptions,
+    enabledDiscoverPlatforms,
+    toggleStatsMonitor,
+    setMiniMode,
+    setWindowFullscreen,
+    requestCloseApp,
+    config,
+    favorites,
+    favoritesLoading,
+    doctor,
+    doctorLoading,
+    currentRoom,
+    lastAttemptedRoom,
+    selectedQuality,
+    playerState,
+    statusMessage,
+    isRecording,
+    recordingPath,
+    toggleRecording,
+    chatMessages,
+    telemetry,
+    toastMessage,
+    isFavorited,
+    showToast,
+    init,
+    refreshFavorites,
+    runDoctor,
+    openRoom,
+    stopRoom,
+    switchEngine,
+    updateDanmakuLive,
+    updateVisualLive,
+    toggleFavoriteCurrent,
+    addFavoriteById,
+    removeFavoriteById,
+    toggleFavoriteRoom,
+    saveGlobalConfig,
+    setFullscreen,
+  };
+});

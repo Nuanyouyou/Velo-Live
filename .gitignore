@@ -1,0 +1,48 @@
+# === Local Private Configs, Keystores & Personal Workspace Files ===
+AGENTS.md
+PROJECT_STATE.md
+/*.bat
+/*.vpy
+/*.lua
+/*.py
+/*.glsl
+/__pycache__/
+VeloAndroid/keystore.properties
+VeloAndroid/local.properties
+*.jks
+*.keystore
+*.p12
+
+# === Legacy / Scratch / Design Exploration ===
+LiveFlow/启动LiveFlow.bat
+LiveFlow/design-lab/
+VeloAndroid/design-lab/
+LiveFlow/backend/data/
+LiveFlow/backend/__pycache__/
+LiveFlow/backend/*.py
+LiveFlow/backend/danmaku/
+LiveFlow/backend/engine/
+LiveFlow/backend/platforms/
+LiveFlow/backend/storage/
+
+# === Build Artifacts & Release Binaries (Distribute via GitHub Releases) ===
+LiveFlow/node_modules/
+LiveFlow/dist/
+LiveFlow/release/
+LiveFlow/src-tauri/target/
+LiveFlow/src-tauri/gen/schemas/
+
+VeloAndroid/.gradle/
+VeloAndroid/.kotlin/
+VeloAndroid/build/
+VeloAndroid/app/build/
+VeloAndroid/release/
+VeloAndroid/.idea/
+*.iml
+
+# === OS & Editor Noise ===
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.vscode/

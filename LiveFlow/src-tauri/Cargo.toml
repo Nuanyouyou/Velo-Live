@@ -1,0 +1,59 @@
+[package]
+name = "velo"
+version = "2.3.0"
+description = "流帧直播 · Velo Live — 纯 Rust 内核高刷 AI 补帧与高刷弹幕一体化开源桌面直播客户端"
+authors = ["Velo Live Contributors"]
+edition = "2021"
+
+[lib]
+name = "velo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "Velo"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+raw-window-handle = "0.6"
+uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+axum = { version = "0.7", features = ["ws"] }
+tower-http = { version = "0.5", features = ["cors"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "gzip", "deflate", "native-tls", "socks", "system-proxy"] }
+tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
+futures-util = "0.3"
+bytes = "1"
+base64 = "0.22"
+md-5 = "0.10"
+flate2 = "1"
+brotli-decompressor = "4"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+regex = "1"
+urlencoding = "2"
+rand = "0.8"
+sevenz-rust = "0.6"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }

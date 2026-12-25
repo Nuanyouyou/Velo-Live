@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B站直播：官方粉红圆角底 + 纯白小电视 + 竖条粉眼（与电脑端 PlatformIcon.vue 1:1 一致） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- 粉红圆角徽章底（与虎牙/斗鱼 60x60 rx=18 严格对齐） -->
+    <path
+        android:pathData="M20,2 L44,2 C53.94,2 62,10.06 62,20 L62,44 C62,53.94 53.94,62 44,62 L20,62 C10.06,62 2,53.94 2,44 L2,20 C2,10.06 10.06,2 20,2 Z"
+        android:fillColor="#FF6699" />
+    <!-- 顶部白色圆头双天线 -->
+    <path
+        android:pathData="M22.6,17.6 L28.2,25.0 M41.4,17.6 L35.8,25.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round" />
+    <!-- 实心白色圆角小电视机身 -->
+    <path
+        android:pathData="M20.7,22.8 L43.3,22.8 A7.2,7.2 0 0 1 50.5,30.0 L50.5,41.0 A7.2,7.2 0 0 1 43.3,48.2 L20.7,48.2 A7.2,7.2 0 0 1 13.5,41.0 L13.5,30.0 A7.2,7.2 0 0 1 20.7,22.8 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- 机身中央两颗竖向圆角粉红胶囊眼 -->
+    <path
+        android:pathData="M25.9,33.5 L25.9,37.9 M38.1,33.5 L38.1,37.9"
+        android:strokeColor="#D63F73"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round" />
+</vector>

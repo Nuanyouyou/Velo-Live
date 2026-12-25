@@ -1,0 +1,32 @@
+name: Bug 反馈 / Bug Report
+description: 反馈流帧直播 Velo Live（PC 或 Android）中遇到的异常或兼容性问题
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 客户端平台
+      options:
+        - Windows PC 桌面端
+        - Android 移动端
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 软件版本号
+      placeholder: 例如 PC v2.3.0 / Android v1.5.0
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 设备与环境信息
+      placeholder: 例如 Windows 11 + RTX 4070 / 一加 12 ColorOS 15（PC 端可在「设置 → 关于」一键复制环境信息）
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤
+      placeholder: 请简述触发条件、期望表现与实际现象（切勿粘贴个人 Cookie 等隐私凭据）
+    validations:
+      required: true

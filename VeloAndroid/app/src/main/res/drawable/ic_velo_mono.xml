@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Android 13+ 主题单色六边形光圈播放图标 -->
+    <path
+        android:pathData="M54,24 L79,38.5 L79,69.5 L54,84 L29,69.5 L29,38.5 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M47,44.5 Q47,42 49.2,43.3 L65.4,52.7 Q67.6,54 65.4,55.3 L49.2,64.7 Q47,66 47,63.5 Z"
+        android:fillColor="#FFFFFF" />
+</vector>

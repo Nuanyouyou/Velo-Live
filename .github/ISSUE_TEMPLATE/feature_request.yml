@@ -1,0 +1,21 @@
+name: 功能建议 / Feature Request
+description: 为流帧直播 Velo Live 提出新功能、新平台适配或体验优化建议
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及端
+      options:
+        - 双端通用
+        - Windows PC 桌面端
+        - Android 移动端
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 功能描述与使用场景
+      placeholder: 描述你希望增加的能力以及它能解决什么观影痛点
+    validations:
+      required: true

@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for 流帧 Velo windows",
+  "windows": [
+    "main",
+    "hud",
+    "hud-top",
+    "ctx-menu",
+    "stats-hud",
+    "mini-hud",
+    "close-dialog",
+    "bar-popover",
+    "auth-dialog"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:event:default",
+    "dialog:default"
+  ]
+}
