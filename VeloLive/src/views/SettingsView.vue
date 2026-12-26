@@ -1146,7 +1146,7 @@ const capabilityChips = computed(() => {
               </button>
             </div>
             <p class="text-[11px] text-[var(--text-muted)] m-0">
-              在直播间底栏点击录制按钮时，原画流将以无损封装（<code class="font-mono-tech">.mkv</code>，零转码零画质损失）直接保存到此目录。
+              在直播间底栏点击录制按钮时，原画流将以无损原流直写（<code class="font-mono-tech">.flv</code>，零转码零画质损失、时间戳自动归零）直接保存到此目录。
             </p>
           </section>
 
@@ -1511,7 +1511,7 @@ const capabilityChips = computed(() => {
                 @click="openExternal(APP_META.githubRepo)"
               >
                 <ExternalLink class="w-3.5 h-3.5" />
-                <span>访问 GitHub 开源主页</span>
+                <span>GitHub主页</span>
               </button>
               <button
                 type="button"
@@ -1559,6 +1559,15 @@ const capabilityChips = computed(() => {
             <div class="text-[13px] font-medium text-[var(--text-primary)]">版本迭代记录</div>
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.3</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 修复拖拽松手卡顿、纯 Rust 无损录屏与未开播房头信息</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  修复拖拽缩放松手后直播间画面卡住的问题（拖拽时 60fps 实时重排界面，松手单次同步 MPV 渲染窗）；无损录屏重构为纯 Rust 流中继直写无损 FLV（自动补齐序列头、等待关键帧起录并归零时间戳，彻底解决空目录无文件问题）；搜索主播结果卡片升级为红心动画关注按钮，点进未开播直播间完整保留主播头像、房间号与关注按钮。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
                 <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.2</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 实时窗口缩放、主播名搜索、自定义录屏目录与 GitHub 反馈入口</span>

@@ -552,9 +552,43 @@ function toggleDiscoverFavorite(room: DiscoverRoom) {
   });
 }
 
-function openSearchResult(item: { platform: PlatformType; room_id: string }) {
+function openFavoriteRoom(fav: FavoriteRoom) {
+  store.openRoom(fav.room_id, undefined, fav.platform, {
+    streamer: fav.live_info?.streamer || fav.streamer || fav.room_id,
+    title: fav.live_info?.title || fav.alias || "",
+    avatar: fav.live_info?.avatar || fav.avatar || "",
+    cover: fav.live_info?.cover || "",
+    category: fav.live_info?.category || "",
+    is_live: Boolean(fav.live_info?.is_live),
+    viewer_count: fav.live_info?.viewer_count || 0,
+  });
+}
+
+function openSearchResult(item: {
+  platform: PlatformType;
+  room_id: string;
+  streamer: string;
+  title: string;
+  avatar: string;
+  cover: string;
+  category: string;
+  is_live: boolean;
+  viewer_count: number;
+}) {
   store.closeSearchPanel();
-  store.openRoom(item.room_id, undefined, item.platform);
+  store.openRoom(item.room_id, undefined, item.platform, {
+    streamer: item.streamer,
+    title: item.title,
+    avatar: item.avatar,
+    cover: item.cover,
+    category: item.category,
+    is_live: item.is_live,
+    viewer_count: item.viewer_count,
+  });
+}
+
+function getSearchHeartAnim(item: { platform: PlatformType; room_id: string }): "like" | "unlike" | undefined {
+  return heartAnimState.value[`${item.platform}:${item.room_id}`];
 }
 
 function toggleSearchFavorite(item: {
@@ -564,6 +598,21 @@ function toggleSearchFavorite(item: {
   streamer: string;
   avatar: string;
 }) {
+  const key = `${item.platform}:${item.room_id}`;
+  const willLike = !favoriteKeySet.value.has(key);
+  const prevTimer = heartAnimTimers.get(key);
+  if (prevTimer) window.clearTimeout(prevTimer);
+  delete heartAnimState.value[key];
+  window.requestAnimationFrame(() => {
+    heartAnimState.value[key] = willLike ? "like" : "unlike";
+  });
+  heartAnimTimers.set(
+    key,
+    window.setTimeout(() => {
+      delete heartAnimState.value[key];
+      heartAnimTimers.delete(key);
+    }, 560)
+  );
   store.toggleFavoriteRoom({
     platform: item.platform,
     room_id: item.room_id,
@@ -780,7 +829,8 @@ function formatViewers(n?: number): string {
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      class="h-6 px-2.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer"
+                      :aria-pressed="favoriteKeySet.has(`${item.platform}:${item.room_id}`)"
+                      class="velo-press relative h-6 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 transition-all cursor-pointer"
                       :class="
                         favoriteKeySet.has(`${item.platform}:${item.room_id}`)
                           ? 'bg-[var(--heart-soft)] text-[var(--heart)]'
@@ -788,7 +838,28 @@ function formatViewers(n?: number): string {
                       "
                       @click.stop="toggleSearchFavorite(item)"
                     >
-                      {{ favoriteKeySet.has(`${item.platform}:${item.room_id}`) ? "已关注" : "+ 关注" }}
+                      <span v-if="getSearchHeartAnim(item) === 'like'" class="velo-fav-heart-ring" />
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="12"
+                        height="12"
+                        aria-hidden="true"
+                        class="relative z-10 text-[var(--heart)] transition-transform duration-200"
+                        :class="{
+                          'velo-fav-heart-like': getSearchHeartAnim(item) === 'like',
+                          'velo-fav-heart-unlike': getSearchHeartAnim(item) === 'unlike',
+                        }"
+                      >
+                        <path
+                          d="M12 20.6C11.68 20.6 11.37 20.49 11.12 20.28C9.04 18.54 3 13.78 3 8.82C3 5.82 5.34 3.5 8.26 3.5C9.88 3.5 11.36 4.24 12 5.42C12.64 4.24 14.12 3.5 15.74 3.5C18.66 3.5 21 5.82 21 8.82C21 13.78 14.96 18.54 12.88 20.28C12.63 20.49 12.32 20.6 12 20.6Z"
+                          :fill="favoriteKeySet.has(`${item.platform}:${item.room_id}`) ? 'currentColor' : 'none'"
+                          stroke="currentColor"
+                          stroke-width="2.1"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                      <span>{{ favoriteKeySet.has(`${item.platform}:${item.room_id}`) ? "已关注" : "关注" }}</span>
                     </button>
                     <span class="h-6 px-2.5 rounded-full bg-[var(--accent-soft)] group-hover:bg-[var(--accent)] text-[var(--accent-text)] group-hover:text-[var(--accent-fg)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors">
                       <Play class="w-2.5 h-2.5 fill-current" />
@@ -969,7 +1040,7 @@ function formatViewers(n?: number): string {
                     :key="`strip-${fav.platform}:${fav.room_id}`"
                     type="button"
                     class="group flex flex-col items-center gap-2 w-[78px] shrink-0 cursor-pointer transition-transform hover:-translate-y-0.5"
-                    @click="store.openRoom(fav.room_id, undefined, fav.platform)"
+                    @click="openFavoriteRoom(fav)"
                   >
                     <div class="relative w-[56px] h-[56px] p-[2.5px] rounded-full border-2 border-[var(--accent)] bg-[var(--bg-surface)]">
                       <img
@@ -1050,7 +1121,7 @@ function formatViewers(n?: number): string {
                       v-for="fav in liveFavorites"
                       :key="`${fav.platform}:${fav.room_id}`"
                       class="poster-card group flex flex-col cursor-pointer"
-                      @click="store.openRoom(fav.room_id, undefined, fav.platform)"
+                      @click="openFavoriteRoom(fav)"
                     >
                       <div class="poster-cover-wrap">
                         <img
@@ -1131,7 +1202,7 @@ function formatViewers(n?: number): string {
                       :key="`${fav.platform}:${fav.room_id}`"
                       class="group p-3 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] flex items-center gap-3 cursor-pointer transition-all"
                       style="box-shadow: var(--card-shadow);"
-                      @click="store.openRoom(fav.room_id, undefined, fav.platform)"
+                      @click="openFavoriteRoom(fav)"
                     >
                       <img
                         v-if="fav.live_info?.avatar || fav.avatar"
@@ -1177,7 +1248,7 @@ function formatViewers(n?: number): string {
                   v-for="fav in visibleFavorites"
                   :key="`${fav.platform}:${fav.room_id}`"
                   class="poster-card group flex flex-col cursor-pointer"
-                  @click="store.openRoom(fav.room_id, undefined, fav.platform)"
+                  @click="openFavoriteRoom(fav)"
                 >
                   <div class="poster-cover-wrap">
                     <img

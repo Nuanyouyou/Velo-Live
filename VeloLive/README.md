@@ -1,4 +1,4 @@
-# 流帧直播 · Velo Live — Windows PC 桌面端 (`LiveFlow/`)
+# 流帧直播 · Velo Live — Windows PC 桌面端 (`VeloLive/`)
 
 > 本目录为 **流帧直播 · Velo Live** 跨端开源项目的 **Windows x64 PC 桌面端**。  
 > 完整项目介绍、双端界面预览、下载说明与合规声明请参阅根目录 [README.md](../README.md) 与 [CHANGELOG.md](../CHANGELOG.md)。

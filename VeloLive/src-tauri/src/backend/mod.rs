@@ -1443,6 +1443,26 @@ async fn api_search_rooms(
     .into_response()
 }
 
+fn format_local_timestamp() -> String {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::SystemInformation::GetLocalTime;
+        let st = unsafe { GetLocalTime() };
+        return format!(
+            "{:04}{:02}{:02}_{:02}{:02}{:02}",
+            st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond
+        );
+    }
+    #[cfg(not(windows))]
+    {
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        format!("{ts}")
+    }
+}
+
 fn build_recording_file_path(
     configured_dir: &str,
     platform: &str,
@@ -1463,12 +1483,9 @@ fn build_recording_file_path(
     } else {
         clean_name.trim().to_string()
     };
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
+    let ts = format_local_timestamp();
     let fname = format!(
-        "{}_{}_{}_{}.mkv",
+        "{}_{}_{}_{}.flv",
         platform_label(platform),
         safe_streamer,
         room_id,
@@ -1478,11 +1495,9 @@ fn build_recording_file_path(
 }
 
 async fn api_player_toggle_record(State(ctx): State<Arc<EngineContext>>) -> Response {
-    let Some(ipc) = ctx.mpv.ipc() else {
-        return json_err(StatusCode::BAD_REQUEST, "当前没有正在播放的直播流");
-    };
+    let ipc_opt = ctx.mpv.ipc();
 
-    let (active_path, platform, room_id, streamer) = {
+    let (relay_sess, active_path, platform, room_id, streamer) = {
         let Ok(s) = ctx.session.lock() else {
             return json_err(StatusCode::INTERNAL_SERVER_ERROR, "内部状态锁定失败");
         };
@@ -1492,6 +1507,7 @@ async fn api_player_toggle_record(State(ctx): State<Arc<EngineContext>>) -> Resp
             .map(|i| i.streamer.clone())
             .unwrap_or_default();
         (
+            s.relay_session.clone(),
             s.recording_path.clone(),
             s.platform.clone(),
             s.room_id.clone(),
@@ -1499,30 +1515,45 @@ async fn api_player_toggle_record(State(ctx): State<Arc<EngineContext>>) -> Resp
         )
     };
 
-    if let Some(prev_path) = active_path {
-        let fname = PathBuf::from(&prev_path)
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or(&prev_path)
-            .to_string();
-        let ok = tokio::task::spawn_blocking(move || {
-            let res = ipc.set_property("stream-record", json!(""));
-            let _ = ipc.show_osd_text(&format!("录屏已保存：{fname}"), 3200);
-            res
-        })
-        .await
-        .unwrap_or(false);
+    let Some(relay_sess) = relay_sess else {
+        return json_err(StatusCode::BAD_REQUEST, "当前没有正在播放的直播流");
+    };
+
+    if active_path.is_some() || relay_sess.active_recording_path().is_some() {
+        let stopped = relay_sess.stop_recording();
         if let Ok(mut s) = ctx.session.lock() {
             s.recording_path = None;
         }
+        let (final_path, file_size, media_tags) = match stopped {
+            Some((p, sz, tags)) => (p.display().to_string(), sz, tags),
+            None => (active_path.unwrap_or_default(), 0, 0),
+        };
+        let fname = PathBuf::from(&final_path)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&final_path)
+            .to_string();
+        if let Some(ipc) = ipc_opt {
+            let msg = format!("录屏已保存：{fname}");
+            tokio::task::spawn_blocking(move || {
+                let _ = ipc.show_osd_text(&msg, 3200);
+            });
+        }
         ctx.emit(
             "player.recording",
-            json!({ "recording": false, "path": prev_path }),
+            json!({
+                "recording": false,
+                "path": final_path,
+                "size_bytes": file_size,
+                "media_tags": media_tags,
+            }),
         );
         return Json(json!({
-            "ok": ok,
+            "ok": true,
             "recording": false,
-            "path": prev_path,
+            "path": final_path,
+            "size_bytes": file_size,
+            "media_tags": media_tags,
         }))
         .into_response();
     }
@@ -1533,25 +1564,21 @@ async fn api_player_toggle_record(State(ctx): State<Arc<EngineContext>>) -> Resp
         Ok(p) => p,
         Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, e),
     };
+    if let Err(err) = relay_sess.start_recording(&rec_path) {
+        return json_err(StatusCode::INTERNAL_SERVER_ERROR, err);
+    }
+
     let path_str = rec_path.display().to_string();
     let fname = rec_path
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or(&path_str)
         .to_string();
-    let path_for_mpv = path_str.clone();
-    let ok = tokio::task::spawn_blocking(move || {
-        let res = ipc.set_property("stream-record", json!(path_for_mpv));
-        if res {
-            let _ = ipc.show_osd_text(&format!("● 正在无损录屏：{fname}"), 2800);
-        }
-        res
-    })
-    .await
-    .unwrap_or(false);
-
-    if !ok {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "启动 MPV 无损录屏失败");
+    if let Some(ipc) = ipc_opt {
+        let msg = format!("● 正在无损录屏：{fname}");
+        tokio::task::spawn_blocking(move || {
+            let _ = ipc.show_osd_text(&msg, 2800);
+        });
     }
 
     if let Ok(mut s) = ctx.session.lock() {
@@ -1823,7 +1850,7 @@ async fn stream_relay_handler(
                     match chunk {
                         Some(Ok(bytes)) => {
                             if !bytes.is_empty() {
-                                sess_c.record_bytes(bytes.len());
+                                sess_c.record_chunk(&bytes);
                                 if tx.send(Ok::<bytes::Bytes, std::io::Error>(bytes)).await.is_err() {
                                     break;
                                 }
@@ -2026,5 +2053,78 @@ mod multi_platform_tests {
         assert!(!h_list.is_empty(), "huya search should return results");
         assert!(!d_list.is_empty(), "douyu search should return results");
         assert!(!b_list.is_empty(), "bilibili search should return results");
+    }
+
+    #[tokio::test]
+    async fn live_verify_flv_recording() {
+        let http = huya::build_http_client();
+        let probe_http = huya::build_relaxed_stream_client();
+        let page = huya::fetch_discover_rooms(&http, 0, 1, true)
+            .await
+            .expect("huya discover");
+        let rid = &page.rooms[0].room_id;
+        let resolved = huya::resolve_stream(&http, &probe_http, rid, "best")
+            .await
+            .expect("huya resolve");
+
+        let sess = RelaySession::new(RelayUpstream::huya(resolved.chosen_url.clone()));
+        let tmp_file = std::env::temp_dir().join(format!(
+            "velo_test_rec_{}.flv",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+        ));
+
+        let resp = probe_http
+            .get(&resolved.chosen_url)
+            .header("Referer", "https://www.huya.com/")
+            .send()
+            .await
+            .expect("stream GET");
+        assert!(resp.status().is_success());
+        let mut body = resp.bytes_stream();
+
+        // Feed ~1.2s of initial headers & packets before starting recording (simulating mid-stream start!)
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_millis(1200) {
+            if let Some(Ok(chunk)) = body.next().await {
+                sess.record_chunk(&chunk);
+            } else {
+                break;
+            }
+        }
+
+        sess.start_recording(&tmp_file).expect("start_recording");
+
+        // Record for ~3.5s so at least 1 full GOP/keyframe + audio/video frames are written
+        let t1 = Instant::now();
+        while t1.elapsed() < Duration::from_millis(3500) {
+            if let Some(Ok(chunk)) = body.next().await {
+                sess.record_chunk(&chunk);
+            } else {
+                break;
+            }
+        }
+
+        let (saved_path, disk_size, media_tags) = sess
+            .stop_recording()
+            .expect("stop_recording should return saved file info");
+        assert!(saved_path.is_file(), "recorded FLV must be a real file on disk");
+        let raw = std::fs::read(&saved_path).expect("read recorded FLV");
+        let _ = std::fs::remove_file(&saved_path);
+
+        println!(
+            "FLV RECORDING VERIFIED! rid={} file={} size={}B tags={} hdr={:02X?}",
+            rid,
+            saved_path.display(),
+            disk_size,
+            media_tags,
+            &raw[..raw.len().min(13)]
+        );
+        assert!(raw.len() > 64 * 1024, "expected > 64KB recorded video, got {}B", raw.len());
+        assert_eq!(&raw[0..3], b"FLV", "must start with valid FLV magic");
+        assert_eq!(raw[4], 0x05, "must have audio+video flags");
+        assert!(media_tags > 10, "must write real audio/video tags, got {}", media_tags);
     }
 }

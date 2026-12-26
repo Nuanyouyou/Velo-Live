@@ -14,23 +14,23 @@ VeloAndroid/local.properties
 *.p12
 
 # === Legacy / Scratch / Design Exploration ===
-LiveFlow/启动LiveFlow.bat
-LiveFlow/design-lab/
+VeloLive/启动LiveFlow.bat
+VeloLive/design-lab/
 VeloAndroid/design-lab/
-LiveFlow/backend/data/
-LiveFlow/backend/__pycache__/
-LiveFlow/backend/*.py
-LiveFlow/backend/danmaku/
-LiveFlow/backend/engine/
-LiveFlow/backend/platforms/
-LiveFlow/backend/storage/
+VeloLive/backend/data/
+VeloLive/backend/__pycache__/
+VeloLive/backend/*.py
+VeloLive/backend/danmaku/
+VeloLive/backend/engine/
+VeloLive/backend/platforms/
+VeloLive/backend/storage/
 
 # === Build Artifacts & Release Binaries (Distribute via GitHub Releases) ===
-LiveFlow/node_modules/
-LiveFlow/dist/
-LiveFlow/release/
-LiveFlow/src-tauri/target/
-LiveFlow/src-tauri/gen/schemas/
+VeloLive/node_modules/
+VeloLive/dist/
+VeloLive/release/
+VeloLive/src-tauri/target/
+VeloLive/src-tauri/gen/schemas/
 
 VeloAndroid/.gradle/
 VeloAndroid/.kotlin/

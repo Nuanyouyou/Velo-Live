@@ -537,7 +537,16 @@ export const useAppStore = defineStore("app", () => {
   async function openRoom(
     rawInput: string,
     quality?: string,
-    platformHint: PlatformType = "huya"
+    platformHint: PlatformType = "huya",
+    initialMeta?: {
+      streamer?: string;
+      title?: string;
+      avatar?: string;
+      cover?: string;
+      category?: string;
+      is_live?: boolean;
+      viewer_count?: number;
+    }
   ) {
     const cleaned = rawInput.trim();
     if (!cleaned) return;
@@ -551,7 +560,26 @@ export const useAppStore = defineStore("app", () => {
     lastAttemptedRoom.value = { platform, room_id: cleaned };
     setActivePage("live");
     chatMessages.value = [];
-    currentRoom.value = null;
+
+    // 若从搜索结果/关注列表带有主播基础信息，立即填充房头（即使未开播也保留头像、名字、房间号与关注按钮）
+    const fallbackRoom: RoomInfo | null = initialMeta
+      ? {
+          platform,
+          room_id: cleaned,
+          url: "",
+          title: initialMeta.title || "",
+          streamer: initialMeta.streamer || cleaned,
+          avatar: initialMeta.avatar || "",
+          cover: initialMeta.cover || "",
+          category: initialMeta.category || "",
+          is_live: Boolean(initialMeta.is_live),
+          viewer_count: initialMeta.viewer_count || 0,
+          qualities: [],
+          stream_lines: [],
+        }
+      : null;
+
+    currentRoom.value = fallbackRoom;
     telemetry.value = {
       ...telemetry.value,
       state: "resolving",
@@ -581,10 +609,39 @@ export const useAppStore = defineStore("app", () => {
         showToast(res.warning, 5600);
       }
     } catch (err) {
-      currentRoom.value = null;
       playerState.value = "offline";
       statusMessage.value = err instanceof Error ? err.message : String(err);
       showToast(statusMessage.value, 3500);
+      if (fallbackRoom) {
+        currentRoom.value = { ...fallbackRoom, is_live: false };
+      } else {
+        // 未携带预填信息（例如手动输入未开播房号）时，后台拉取房间元数据以展示主播头像与关注按钮
+        try {
+          const info = await api.getRoomInfo(cleaned, false, platform);
+          if (
+            lastAttemptedRoom.value?.platform === platform &&
+            lastAttemptedRoom.value?.room_id === cleaned &&
+            playerState.value === "offline"
+          ) {
+            currentRoom.value = info;
+          }
+        } catch {
+          currentRoom.value = {
+            platform,
+            room_id: cleaned,
+            url: "",
+            title: "暂未开播",
+            streamer: `${pShort}房间 ${cleaned}`,
+            avatar: "",
+            cover: "",
+            category: "",
+            is_live: false,
+            viewer_count: 0,
+            qualities: [],
+            stream_lines: [],
+          };
+        }
+      }
     }
   }
 
@@ -814,8 +871,15 @@ export const useAppStore = defineStore("app", () => {
             : null
         );
       } else {
+        const sizeBytes = Number(res.size_bytes || 0);
+        const sizeLabel =
+          sizeBytes >= 1024 * 1024
+            ? `（${(sizeBytes / (1024 * 1024)).toFixed(1)} MB）`
+            : sizeBytes >= 1024
+              ? `（${Math.round(sizeBytes / 1024)} KB）`
+              : "";
         showToast(
-          `录屏已保存：${fileName}`,
+          `录屏已保存${sizeLabel}：${fileName}`,
           5600,
           fullPath
             ? {

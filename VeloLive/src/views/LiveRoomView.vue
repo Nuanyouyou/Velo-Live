@@ -149,6 +149,14 @@ function onRoomContextMenu(e: MouseEvent) {
             <span>{{ store.playerState === "compiling_trt" ? "补帧初始化中" : "加载画面中" }}</span>
           </div>
 
+          <div
+            v-else-if="store.currentRoom && store.playerState === 'offline'"
+            class="px-2.5 h-7 rounded-full bg-rose-500/12 text-rose-500 text-[11.5px] font-medium inline-flex items-center gap-1.5 shrink-0"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+            <span>暂未开播</span>
+          </div>
+
           <button
             v-else-if="techReadout"
             type="button"

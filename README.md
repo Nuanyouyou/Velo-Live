@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.2-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.2" /></a>
+  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.3-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.3" /></a>
   <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Android-v1.5.1-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.5.1" /></a>
   <img src="https://img.shields.io/badge/PC-Tauri%20v2%20%2B%20Rust%20%2B%20Vue%203-1C1917?style=flat-square" alt="PC Stack" />
   <img src="https://img.shields.io/badge/Mobile-Kotlin%20%2B%20Compose%20%2B%20Media3-1C1917?style=flat-square" alt="Android Stack" />
@@ -64,7 +64,7 @@
 > *注：为避免公开仓库展示第三方实时直播版权画面，下方演示图已将视频流区域替换为柔和影院渐变舞台，外围界面、帧率遥测、播控坞与实时聊天均为实机界面。*
 
 - 📊 **实时画质与补帧帧率遥测**：直播间顶栏实时显示源分辨率、补帧前后帧率与码率（如图中 `1440p · 60→120fps · 2.1 Mbps`），点击或按 `I` 键呼出通透半透明视频监控浮窗。
-- 🎛️ **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、🔴 **一键无损录屏**（MPV 原生流直录 `.mkv`，零重编码，支持在设置中自定义保存路径并一键打开所在文件夹）、音量控制、**线路与清晰度独立切换**、**`DRBA 120` 补帧模式热切（附通俗模式说明）**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
+- 🎛️ **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、🔴 **一键无损录屏**（纯 Rust 流中继直采无损 `.flv`，零转码、时间戳自动归零，支持在设置中自定义保存路径并一键打开所在文件夹）、音量控制、**线路与清晰度独立切换**、**`DRBA 120` 补帧模式热切（附通俗模式说明）**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
 - 🪟 **多形态观影模式**：右下角快捷切换 **窗口全屏 (`T`)**、**置顶锁比例迷你小窗 (`P`)**、**真全屏悬浮 HUD (`F`)**，拖拽边框实时 60fps 自适应缩放且丝滑零卡顿。
 - 💬 **右侧三合一抽屉 + 底部弹幕发送栏**：支持「聊天」「弹幕设置（字号/透明度/屏幕占比/粗体/描边/屏蔽词）」「画面调校（RCAS 锐化/色彩）」随时调节；右下角配备与左侧播控栏等高齐平的弹幕发送栏，发出的弹幕同步上屏 120Hz 飘屏与聊天流。
 
@@ -119,8 +119,8 @@
 
 | 平台 | 文件名 | 说明 |
 | :--- | :--- | :--- |
-| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.2-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」 |
-| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.2-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
+| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.3-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」 |
+| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.3-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
 | 📱 **Android 8.0+（正式签名 APK）** | `Velo-Live-1.5.1-android.apk` | 独立正式签名安装包，支持主流 Android 手机与平板 |
 
 ### ⌨️ PC 端常用快捷键
@@ -135,7 +135,7 @@
 
 ```text
 Velo-Live/
-├── LiveFlow/        # Windows PC 桌面端（Tauri v2 + Pure Rust + Vue 3 + TypeScript + Tailwind v4）
+├── VeloLive/        # Windows PC 桌面端（Tauri v2 + Pure Rust + Vue 3 + TypeScript + Tailwind v4）
 ├── VeloAndroid/     # Android 移动端（Kotlin + Jetpack Compose + Material 3 + Media3 ExoPlayer）
 ├── docs/            # 项目展示截图与文档资源
 ├── CHANGELOG.md     # 双端统一更新日志
@@ -146,7 +146,7 @@ Velo-Live/
 前置依赖：Node.js 20+、Rust 工具链（stable）、Windows WebView2。
 
 ```bash
-cd LiveFlow
+cd VeloLive
 npm install
 npm run tauri build
 ```

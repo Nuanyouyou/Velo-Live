@@ -188,9 +188,12 @@ export const api = {
     ),
   stopPlayer: () => request<{ ok: boolean }>("/api/player/stop", { method: "POST" }),
   toggleRecord: () =>
-    request<{ ok: boolean; recording: boolean; path: string }>("/api/player/record", {
-      method: "POST",
-    }),
+    request<{ ok: boolean; recording: boolean; path: string; size_bytes?: number; media_tags?: number }>(
+      "/api/player/record",
+      {
+        method: "POST",
+      }
+    ),
   reloadEngine: (payload: { engine: EngineConfig; quality?: string; hwnd?: number }) =>
     request<{
       selected_quality: string;

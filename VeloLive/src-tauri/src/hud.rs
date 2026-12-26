@@ -102,6 +102,7 @@ pub fn install_main_aspect_hook(app: &AppHandle) {
                 DefWindowProcW(hwnd, msg, wparam, lparam)
             };
             if did_size {
+                crate::viewport::reset_bounds_cache();
                 let mut rc = RECT::default();
                 if GetClientRect(hwnd, &mut rc).is_ok() {
                     let w = (rc.right - rc.left).max(0) as usize;
@@ -118,10 +119,11 @@ pub fn install_main_aspect_hook(app: &AppHandle) {
                 {
                     crate::viewport::fit_mini_direct_hwnd(hwnd.0 as isize, true);
                 } else {
-                    crate::viewport::flush_grandchild_size();
-                }
-                if let Some(app_ref) = APP_HANDLE_GLOBAL.get() {
-                    let _ = app_ref.emit("velo://resize-settled", ());
+                    // 普通窗口模式由下方 velo://resize-settled 触发最终一次精准 set_viewport_bounds，
+                    // 仅向 mpv.exe 投递单次精准尺寸更新，彻底避免松手后双重 ResizeBuffers 导致画面卡死。
+                    if let Some(app_ref) = APP_HANDLE_GLOBAL.get() {
+                        let _ = app_ref.emit("velo://resize-settled", ());
+                    }
                 }
             }
             return res;
@@ -2247,15 +2249,24 @@ pub async fn open_in_explorer(path: String) -> Result<(), String> {
                 .arg(arg)
                 .spawn()
                 .map_err(|e| format!("打开资源管理器失败: {e}"))?;
-        } else {
-            let target_dir = if p.is_dir() {
-                p
-            } else {
-                let _ = std::fs::create_dir_all(&p);
-                p
-            };
+        } else if p.is_dir() {
             std::process::Command::new("explorer")
-                .arg(target_dir)
+                .arg(&p)
+                .spawn()
+                .map_err(|e| format!("打开目录失败: {e}"))?;
+        } else if p.extension().is_some() {
+            // 若传入的是文件路径但尚未落盘，绝不误建同名文件夹，而是打开其父目录
+            if let Some(parent) = p.parent() {
+                let _ = std::fs::create_dir_all(parent);
+                std::process::Command::new("explorer")
+                    .arg(parent)
+                    .spawn()
+                    .map_err(|e| format!("打开目录失败: {e}"))?;
+            }
+        } else {
+            let _ = std::fs::create_dir_all(&p);
+            std::process::Command::new("explorer")
+                .arg(&p)
                 .spawn()
                 .map_err(|e| format!("打开目录失败: {e}"))?;
         }

@@ -4,19 +4,19 @@
 //!   松手瞬间单次精准落位，彻底根除高回报率鼠标与高 GPU 负载下的缩放卡顿；
 //! - 统一支持 OS 全屏、窗口全屏与小窗模式的精确贴合与 OS 级点击检测。
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
-use std::sync::{mpsc, Mutex, Once, OnceLock};
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::{mpsc, Mutex, Once};
 use tauri::{AppHandle, Manager};
 
 static VIEWPORT_CHILD_HWND: AtomicIsize = AtomicIsize::new(0);
 static IS_SIZING: AtomicBool = AtomicBool::new(false);
-static LAST_GRANDCHILD_SYNC_MS: AtomicU64 = AtomicU64::new(0);
-static VP_MONO_EPOCH: OnceLock<Instant> = OnceLock::new();
 static LAST_BOUNDS: Mutex<Option<(i32, i32, i32, i32, bool)>> = Mutex::new(None);
+static LAST_MPV_SIZE: Mutex<Option<(i32, i32)>> = Mutex::new(None);
 
-fn vp_now_ms() -> u64 {
-    VP_MONO_EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64
+pub fn reset_bounds_cache() {
+    if let Ok(mut guard) = LAST_BOUNDS.lock() {
+        *guard = None;
+    }
 }
 
 pub fn set_sizing_active(active: bool) {
@@ -52,7 +52,7 @@ mod win {
         CreateWindowExW, DefWindowProcW, EnumChildWindows, GetClientRect, GetWindowRect, IsChild,
         IsWindowVisible, RegisterClassW, SetWindowPos, ShowWindow, WindowFromPoint, HWND_TOP,
         SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
-        SWP_SHOWWINDOW, SW_HIDE, WINDOW_EX_STYLE, WM_SIZE, WNDCLASSW, WNDCLASS_STYLES, WS_CHILD,
+        SWP_SHOWWINDOW, SW_HIDE, WINDOW_EX_STYLE, WNDCLASSW, WNDCLASS_STYLES, WS_CHILD,
         WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
     };
 
@@ -67,6 +67,13 @@ mod win {
     unsafe extern "system" fn resize_grandchild_cb(child: HWND, lparam: LPARAM) -> BOOL {
         let payload = &*(lparam.0 as *const SizePayload);
         if payload.w > 0 && payload.h > 0 {
+            let mut cur = RECT::default();
+            if GetClientRect(child, &mut cur).is_ok()
+                && (cur.right - cur.left) == payload.w
+                && (cur.bottom - cur.top) == payload.h
+            {
+                return BOOL(1);
+            }
             let _ = SetWindowPos(
                 child,
                 None,
@@ -80,19 +87,25 @@ mod win {
         BOOL(1)
     }
 
-    /// 跨进程 mpv.exe D3D11 SwapChain ResizeBuffers 通过 SWP_ASYNCWINDOWPOS 异步投递，
-    /// 拖拽期间按 ~50ms 节流同步，兼顾实时画面跟随与主线程零阻塞；松手时 force=true 精准落位。
+    /// 跨进程 mpv.exe（D3D11 + VapourSynth DRBA TensorRT）在拖拽期间绝不可被高频 ResizeBuffers 轰炸，
+    /// 否则松手后 SwapChain/VO 会永久卡死；拖拽期间 WebView2 与宿主框实时 60fps 自适应，
+    /// 仅在松手（IS_SIZING=false 或 force=true）后对 mpv.exe 孙窗口执行严格单次精准贴合（通过 LAST_MPV_SIZE 去重）。
     pub unsafe fn sync_grandchildren(host: HWND, w: i32, h: i32, force: bool) {
         if w <= 0 || h <= 0 {
             return;
         }
         if IS_SIZING.load(Ordering::Relaxed) && !force {
-            let now = vp_now_ms();
-            let prev = LAST_GRANDCHILD_SYNC_MS.load(Ordering::Relaxed);
-            if now.saturating_sub(prev) < 50 {
-                return;
+            return;
+        }
+        if !force {
+            if let Ok(guard) = LAST_MPV_SIZE.lock() {
+                if *guard == Some((w, h)) {
+                    return;
+                }
             }
-            LAST_GRANDCHILD_SYNC_MS.store(now, Ordering::Relaxed);
+        }
+        if let Ok(mut guard) = LAST_MPV_SIZE.lock() {
+            *guard = Some((w, h));
         }
         let payload = SizePayload { w, h };
         let _ = EnumChildWindows(
@@ -108,12 +121,8 @@ mod win {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        if msg == WM_SIZE {
-            let mut rc = RECT::default();
-            if GetClientRect(hwnd, &mut rc).is_ok() {
-                sync_grandchildren(hwnd, rc.right - rc.left, rc.bottom - rc.top, false);
-            }
-        }
+        // 孙窗口 mpv.exe 统一由 apply_bounds_direct / fit_mini_direct_hwnd 单入口去重调度，
+        // 不在 host WM_SIZE 中重复触发跨进程 SetWindowPos。
         DefWindowProcW(hwnd, msg, wparam, lparam)
     }
 
@@ -147,12 +156,15 @@ mod win {
             if IsWindowVisible(child).as_bool() {
                 let _ = ShowWindow(child, SW_HIDE);
             }
+            if let Ok(mut g) = LAST_MPV_SIZE.lock() {
+                *g = None;
+            }
             return;
         }
 
         let was_visible = IsWindowVisible(child).as_bool();
         if was_visible {
-            let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
             let _ = SetWindowPos(child, None, x, y, width, height, flags);
         } else {
             let _ = SetWindowPos(
@@ -166,9 +178,10 @@ mod win {
             );
         }
 
-        if !was_visible || force_grandchild {
+        // 仅在非拖拽态（松手后 / 首次显示 / 切抽屉 / 切模式）向跨进程 mpv.exe 发送单次尺寸同步
+        if !IS_SIZING.load(Ordering::Relaxed) && (!was_visible || force_grandchild) {
             sync_grandchildren(child, width, height, true);
-        } else if IS_SIZING.load(Ordering::Relaxed) {
+        } else if !IS_SIZING.load(Ordering::Relaxed) {
             sync_grandchildren(child, width, height, false);
         }
     }
@@ -189,6 +202,7 @@ mod win {
         }
     }
 
+    #[allow(dead_code)]
     pub fn flush_grandchild_size() {
         let raw = VIEWPORT_CHILD_HWND.load(Ordering::SeqCst);
         if raw == 0 {
@@ -451,6 +465,7 @@ pub fn fit_mini_direct_hwnd(main_hwnd_raw: isize, force_grandchild: bool) {
     win::fit_mini_direct_hwnd(main_hwnd_raw, force_grandchild);
 }
 
+#[allow(dead_code)]
 pub fn flush_grandchild_size() {
     win::flush_grandchild_size();
 }
@@ -501,4 +516,175 @@ pub async fn set_viewport_bounds(
         return Ok(());
     }
     win::update_bounds(&app, &state, x, y, width, height, visible)
+}
+
+#[cfg(all(test, windows))]
+mod mpv_resize_tests {
+    use super::*;
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+    use windows::core::w;
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, DispatchMessageW, PeekMessageW, SetWindowPos, ShowWindow,
+        TranslateMessage, MSG, PM_REMOVE, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
+        SW_SHOWNOACTIVATE, WINDOW_EX_STYLE, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_POPUP,
+    };
+
+    unsafe fn pump_msgs() {
+        let mut msg = MSG::default();
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+
+    #[test]
+    fn live_verify_mpv_resize_no_freeze() {
+        let mpv_exe = Path::new(r"D:\mpv_PlayKit\mpv.exe");
+        if !mpv_exe.exists() {
+            println!("SKIP: D:\\mpv_PlayKit\\mpv.exe not found");
+            return;
+        }
+        // 使用合成测试源 lavfi://testsrc2 在真实 D:\mpv_PlayKit\mpv.exe + --wid 下验证：
+        // 连续 3 轮「模拟 60fps 拖拽边框 (IS_SIZING=true) → 松手单次贴合 (IS_SIZING=false)」，
+        // 断言松手后 playback-time 与 vo-passes 持续推进绝不卡死！
+        let pipe_name = format!("velo_resize_test_{}", std::process::id());
+        let ipc = crate::backend::mpv::MpvIpcClient::new(&pipe_name);
+
+        unsafe {
+            let hinst = GetModuleHandleW(None).unwrap();
+            let host = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("VeloResizeTestHost"),
+                WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                80,
+                80,
+                960,
+                540,
+                None,
+                None,
+                hinst,
+                None,
+            )
+            .expect("create host");
+            let _ = ShowWindow(host, SW_SHOWNOACTIVATE);
+            pump_msgs();
+
+            let mut child = std::process::Command::new(mpv_exe)
+                .args([
+                    "--force-window=immediate",
+                    "--osc=no",
+                    "--osd-level=0",
+                    "--load-scripts=no",
+                    "--glsl-shaders-clr",
+                    "--border=no",
+                    "--auto-window-resize=no",
+                    "--keepaspect-window=no",
+                    "--hwdec=auto-safe",
+                    "--mute=yes",
+                    &format!("--wid={}", host.0 as isize),
+                    &format!("--input-ipc-server={pipe_name}"),
+                    "av://lavfi:testsrc2=size=1280x720:rate=60",
+                ])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .expect("spawn mpv");
+
+            // 等待 mpv 起播
+            let start_deadline = Instant::now() + Duration::from_secs(8);
+            let mut ready = false;
+            while Instant::now() < start_deadline {
+                pump_msgs();
+                if let Some(t) = ipc.get_property("playback-time").and_then(|v| v.as_f64()) {
+                    if t > 0.2 {
+                        ready = true;
+                        break;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            assert!(ready, "mpv should start playing testsrc2");
+
+            VIEWPORT_CHILD_HWND.store(host.0 as isize, Ordering::SeqCst);
+
+            // 连续 3 轮快速拖拽缩放 → 松手
+            for round in 0..3 {
+                set_sizing_active(true);
+                for step in 0..12 {
+                    let w = 640 + ((round * 110 + step * 25) % 480);
+                    let h = (w * 9) / 16;
+                    let _ = SetWindowPos(
+                        host,
+                        None,
+                        80,
+                        80,
+                        w,
+                        h,
+                        SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                    );
+                    win::sync_grandchildren(host, w, h, false); // IS_SIZING=true -> skipped!
+                    pump_msgs();
+                    std::thread::sleep(Duration::from_millis(16));
+                }
+                // 松手单次贴合
+                set_sizing_active(false);
+                reset_bounds_cache();
+                let final_w = 760 + round * 140;
+                let final_h = (final_w * 9) / 16;
+                let _ = SetWindowPos(
+                    host,
+                    None,
+                    80,
+                    80,
+                    final_w,
+                    final_h,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                );
+                win::sync_grandchildren(host, final_w, final_h, true);
+                pump_msgs();
+                std::thread::sleep(Duration::from_millis(250));
+                pump_msgs();
+            }
+
+            // 校验松手后连续 1.5s 画面持续推进且 FPS > 20（绝未卡死）
+            let t_after_1 = ipc
+                .get_property("playback-time")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            for _ in 0..15 {
+                pump_msgs();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            let t_after_2 = ipc
+                .get_property("playback-time")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            let fps_after = ipc
+                .get_property("estimated-vf-fps")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+
+            let _ = ipc.send_command(serde_json::json!(["quit"]));
+            let _ = child.kill();
+            let _ = child.wait();
+            VIEWPORT_CHILD_HWND.store(0, Ordering::SeqCst);
+            let _ = DestroyWindow(host);
+
+            println!(
+                "MPV RESIZE NO-FREEZE VERIFIED! t1={:.2}s -> t2={:.2}s (delta={:.2}s) fps={:.1}",
+                t_after_1,
+                t_after_2,
+                t_after_2 - t_after_1,
+                fps_after
+            );
+            assert!(
+                t_after_2 - t_after_1 > 0.8,
+                "mpv playback froze after drag resize! t1={t_after_1} t2={t_after_2}"
+            );
+            assert!(fps_after > 20.0, "mpv fps dropped/stalled after resize: {fps_after}");
+        }
+    }
 }
