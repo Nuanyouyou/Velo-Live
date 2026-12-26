@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/screenshots/hero-banner.jpg" alt="流帧直播 · Velo Live" width="100%" />
+  <img src="https://raw.githubusercontent.com/Nuanyouyou/Velo-Live/main/docs/screenshots/hero-banner.png" alt="流帧直播 · Velo Live" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.0-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.0" /></a>
+  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.1-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.1" /></a>
   <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Android-v1.5.0-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.5.0" /></a>
   <img src="https://img.shields.io/badge/PC-Tauri%20v2%20%2B%20Rust%20%2B%20Vue%203-1C1917?style=flat-square" alt="PC Stack" />
   <img src="https://img.shields.io/badge/Mobile-Kotlin%20%2B%20Compose%20%2B%20Media3-1C1917?style=flat-square" alt="Android Stack" />
@@ -17,90 +17,90 @@
 
 ---
 
-## PC 端多显卡自适应 120fps AI 实时补帧
+## 🎬 PC 端多显卡自适应 120fps AI 实时补帧
 
-市面上大多数聚合直播工具仅负责“把流放出来”，而 **流帧直播 · Velo Live（Windows PC 桌面端）** 围绕高刷显示器用户深度打造了开箱即用的 **实时 AI / 光流补帧管线**：
+市面上大多数聚合直播工具仅负责“把流放出来”，而 **流帧直播 · Velo Live（Windows PC 桌面端）** 围绕高刷显示器用户深度打造了开箱即用的 **实时 AI / 光流补帧管线**，同时也为只想看原画的用户提供 **轻量无补帧模式**：
 
-- **60fps → 120fps 肉眼可见的丝滑提升**：内置 **DRBA（清晰 / 轻量）**、**RIFE v4.6**、**MVTools**、**RTX VSR 超分** 与 **电竞 RCAS 锐化**，在 CS2、英雄联盟、无畏契约、三角洲行动、3A 主机游戏等高速运动画面中大幅消除拖影与卡顿感，配合 **120Hz 亚像素 ASS 弹幕** 同步丝滑滚动。
-- **NVIDIA / AMD / Intel 全显卡自动适配**：软件启动时通过 Windows DXGI 自动探测显卡型号与主屏刷新率：
-  - **NVIDIA RTX 显卡**：自动匹配 `TensorRT FP16` 满血补帧与 `RTX VSR`；
-  - **AMD Radeon / Intel Arc 独显**：自动路由至免编译通用 `DirectML GPU` 补帧；
-  - **核显 / 轻薄本**：支持低开销 `MVTools CPU` 流畅倍帧或 `原画直出`。
-- **零侵入架构 + 三步自动部署向导**：通过运行时命令行与独立临时目录托管 `mpv`；首次启动内置三步向导（多镜像并发测速 + 6 线程分片断点续传 + 内嵌 Public Domain 7-Zip 26.04 解压），无需手动折腾 Python 或插件环境。
+- 🚀 **60fps → 120fps 肉眼可见的丝滑提升**：内置 **DRBA（清晰 / 轻量）**、**RIFE v4.6**、**MVTools**、**RTX VSR 超分** 与 **电竞 RCAS 锐化**，在 CS2、英雄联盟、无畏契约、三角洲行动、3A 主机游戏等高速运动画面中大幅消除拖影与卡顿感，配合 **120Hz 亚像素 ASS 弹幕** 同步丝滑滚动。
+- 🖥️ **NVIDIA / AMD / Intel 全显卡自动适配**：软件启动时通过 Windows DXGI 自动探测显卡型号与主屏刷新率，并为所有补帧/超分模式提供通俗选型指引：
+  - 🟢 **NVIDIA RTX 显卡**：自动匹配 `TensorRT FP16` 满血补帧与 `RTX VSR`；
+  - 🟠 **AMD Radeon / Intel Arc 独显**：自动路由至免编译通用 `DirectML GPU` 补帧；
+  - 🔵 **核显 / 轻薄本 / 纯看直播**：支持低开销 `MVTools CPU` 流畅倍帧，或直接选择 **「纯净聚合直播版（不安装补帧，约 47 MB）」** 极速安装、原画直出。
+- ⚙️ **零侵入架构 + 三步自动部署向导**：通过运行时命令行与独立临时目录托管 `mpv`；首次启动内置三步向导（多镜像并发测速 + 6 线程分片断点续传 + 内嵌 Public Domain 7-Zip 26.04 解压），无需手动折腾 Python 或插件环境。
 
 > [!IMPORTANT]
-> **关于 Windows 桌面端与 Android 移动端的定位说明**  
-> - **Windows PC 桌面端**：支持 **多平台聚合 + 120fps AI / 光流实时补帧 + 一键无损录屏**，充分发挥桌面显卡算力与高刷屏优势。  
-> - **Android 移动端**：**不包含补帧功能**，专注于 **纯净、轻量、低功耗、无广告的多平台原生硬解聚合观影**，兼顾横竖屏操控手感、持续高并发弹幕与移动弱网稳定性。
+> **📌 关于 Windows 桌面端与 Android 移动端的定位说明**  
+> - 🖥️ **Windows PC 桌面端**：支持 **多平台聚合 + 120fps AI / 光流实时补帧（可按需选择不安装补帧）+ 一键无损录屏**，充分发挥桌面显卡算力与高刷屏优势。  
+> - 📱 **Android 移动端**：**不包含补帧功能**，专注于 **纯净、轻量、低功耗、无广告的多平台原生硬解聚合观影**，兼顾横竖屏操控手感、持续高并发弹幕与移动弱网稳定性。
 
 ---
 
 ## 📸 实机页面与核心功能导览
 
-### 1. Windows PC · 直播广场（温润亚麻浅色）
+### ☀️ 1. Windows PC · 直播广场（温润亚麻浅色）
 
-![Windows PC 直播广场浅色](docs/screenshots/pc-discover-light.jpg)
+![Windows PC 直播广场浅色](https://raw.githubusercontent.com/Nuanyouyou/Velo-Live/main/docs/screenshots/pc-discover-light.jpg)
 
-- **可折叠暖调左侧导航栏**：一键切换「直播广场」「我的关注」「正在播放」，支持虎牙、斗鱼、B站快捷直达；底部集成「偏好设置」与浅/深外观滑块切换。
-- **顶部跨平台胶囊搜索**：输入房间号或直接粘贴任意平台直播间链接，自动识别平台并秒进房间。
-- **焦点赛事画报 + 分区精选网格**：顶部焦点大卡突出热门蓝光赛事与当前生效的补帧模式（如 `蓝光 50M` · `DRBA 120 AI 补帧`）；下方支持按热门分区流畅切换，卡片呈现实时热度、蓝光码率标签、所属分区与一键跳动关注。
-- **底部实时硬件状态条**：清晰展示当前识别的显卡、生效推理后端与显示器刷新率。
-
----
-
-### 2. Windows PC · 直播广场（丝绒暗影院深色）
-
-![Windows PC 直播广场深色](docs/screenshots/pc-discover-dark.jpg)
-
-- **低眩光暖炭暗黑配色**：针对夜间观赛与长时间看直播专门调校的「丝绒暗影院」深色材质，搭配温润琥珀金高亮，告别生硬刺眼的纯黑高对比。
-- **丝滑主题过渡**：支持在左下角、顶栏快捷图标或偏好设置中无缝切换浅色、深色或跟随 Windows 系统自动切换。
+- 🧭 **可折叠暖调左侧导航栏**：一键切换「直播广场」「我的关注」「正在播放」，支持虎牙、斗鱼、B站快捷直达；底部集成「偏好设置」与浅/深外观滑块切换。
+- 🔎 **顶部跨平台胶囊搜索**：输入房间号或直接粘贴任意平台直播间链接，自动识别平台并秒进房间。
+- 🎞️ **焦点赛事画报 + 分区精选网格**：顶部焦点大卡突出热门蓝光赛事与当前生效的补帧模式（如 `蓝光 50M` · `DRBA 120 AI 补帧`）；下方支持按热门分区流畅切换，卡片呈现实时热度、蓝光码率标签、所属分区与一键跳动关注。
+- 📟 **底部实时硬件状态条**：清晰展示当前识别的显卡、生效推理后端与显示器刷新率。
 
 ---
 
-### 3. Windows PC · 120fps AI 补帧直播间（实机运行）
+### 🌙 2. Windows PC · 直播广场（丝绒暗影院深色）
 
-![Windows PC 120fps 补帧直播间](docs/screenshots/pc-liveroom.jpg)
+![Windows PC 直播广场深色](https://raw.githubusercontent.com/Nuanyouyou/Velo-Live/main/docs/screenshots/pc-discover-dark.jpg)
 
-- **实时画质与补帧帧率遥测**：直播间顶栏实时显示源分辨率、补帧前后帧率与码率（如图中 `1440p · 60→120fps · 3.8 Mbps`），按 `I` 键还可呼出完整视频监控浮窗。
-- **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、**一键无损录屏**（MPV 原生流直录 `.mkv`，零重编码）、音量控制、**线路与清晰度独立切换**、**`DRBA 120` 补帧模式热切**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
-- **多形态观影模式**：右下角快捷切换 **窗口全屏 (`T`)**、**置顶锁比例迷你小窗 (`P`)**、**真全屏悬浮 HUD (`F`)**，拖拽缩放零卡顿。
-- **右侧三合一抽屉 + 底部弹幕发送栏**：支持「聊天」「弹幕设置（字号/透明度/屏幕占比/粗体/描边/屏蔽词）」「画面调校（RCAS 锐化/色彩）」随时调节；右下角配备与左侧播控栏等高齐平的弹幕发送栏，发出的弹幕同步上屏 120Hz 飘屏与聊天流。
+- 🖤 **低眩光暖炭暗黑配色**：针对夜间观赛与长时间看直播专门调校的「丝绒暗影院」深色材质，搭配温润琥珀金高亮，告别生硬刺眼的纯黑高对比。
+- 🎨 **丝滑主题过渡**：支持在左下角、顶栏快捷图标或偏好设置中无缝切换浅色、深色或跟随 Windows 系统自动切换。
 
 ---
 
-### 4. Windows PC · 偏好设置与硬件调校
+### 🎥 3. Windows PC · 120fps AI 补帧直播间（实机运行）
 
-![Windows PC 偏好设置](docs/screenshots/pc-settings.jpg)
+![Windows PC 120fps 补帧直播间](https://raw.githubusercontent.com/Nuanyouyou/Velo-Live/main/docs/screenshots/pc-liveroom.jpg)
 
-- **清晰分类的左侧设置导航**：涵盖「常规与外观」「账号与高画质」「播放与补帧」「快捷键与硬件」「关于流帧直播」五大板块。
-- **可视化三卡片主题切换**：直观预览并切换「温润亚麻陶瓷」「丝绒暗影院」「跟随系统外观」。
-- **高度可定制体验**：自由设置启动默认页、默认平台与直播广场展示哪些平台（支持按需隐藏不常看的平台）；内置 **B站扫码登录**、**斗鱼 Cookie 指引**、**直连/系统/自定义代理切换** 以及一键硬件环境诊断复制。
+- 📊 **实时画质与补帧帧率遥测**：直播间顶栏实时显示源分辨率、补帧前后帧率与码率（如图中 `1440p · 60→120fps · 3.8 Mbps`），点击或按 `I` 键呼出通透半透明视频监控浮窗。
+- 🎛️ **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、🔴 **一键无损录屏**（MPV 原生流直录 `.mkv`，零重编码）、音量控制、**线路与清晰度独立切换**、**`DRBA 120` 补帧模式热切（附通俗模式说明）**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
+- 🪟 **多形态观影模式**：右下角快捷切换 **窗口全屏 (`T`)**、**置顶锁比例迷你小窗 (`P`)**、**真全屏悬浮 HUD (`F`)**，拖拽缩放零卡顿。
+- 💬 **右侧三合一抽屉 + 底部弹幕发送栏**：支持「聊天」「弹幕设置（字号/透明度/屏幕占比/粗体/描边/屏蔽词）」「画面调校（RCAS 锐化/色彩）」随时调节；右下角配备与左侧播控栏等高齐平的弹幕发送栏，发出的弹幕同步上屏 120Hz 飘屏与聊天流。
 
 ---
 
-### 5. Android 移动端 · 直播广场 / 竖屏直播间 / 我的关注
+### ⚙️ 4. Windows PC · 偏好设置与硬件调校
 
-![Android 移动端三屏联展](docs/screenshots/android-showcase.jpg)
+![Windows PC 偏好设置](https://raw.githubusercontent.com/Nuanyouyou/Velo-Live/main/docs/screenshots/pc-settings.jpg)
 
-- **直播广场（左）**：延续桌面端温润亚麻浅色与丝绒深色双主题，支持三平台滑块平滑切换、焦点大卡与精致双列小卡片，点击封面右上角爱心可一键关注。
-- **竖屏与横屏直播间（中）**：
-  - 竖屏支持 16:9 舞台上方画质/线路独立切换、实时飘屏弹幕与下方聊天卡片流，底部提供「弹幕设置」（字号/速度/**最低 10% 不透明度**/区域/**关键词屏蔽**）与快捷发弹幕栏；
-  - 横屏全屏支持左侧上下滑动调节屏幕亮度、右侧上下滑动调节音量，右下角更配备 **「我的关注」常驻快切列表**，点选其他主播可原地丝滑切台；
-  - 支持系统 **画中画（PiP）小窗** 及「小窗显示弹幕」开关，并内置 **FLV 音频头 0ms 自动修复** 与 **IPv4 优先弱网断连自愈**。
-- **我的关注（右）**：实时同步各平台开播状态，顶部一览开播人数与横向头像光环一键直达，清晰区分「正在热播（绿点）」与「暂未开播（红点）」。
+- 🗂️ **清晰分类的左侧设置导航**：涵盖「常规与外观」「账号与高画质」「播放与补帧」「快捷键与硬件」「关于流帧直播」五大板块。
+- 🖼️ **可视化三卡片主题切换**：直观预览并切换「温润亚麻陶瓷」「丝绒暗影院」「跟随系统外观」。
+- 🔧 **高度可定制体验**：自由设置启动默认页、默认平台与直播广场展示哪些平台（支持按需隐藏不常看的平台）；内置 **B站扫码登录**、**斗鱼 Cookie 指引**、**直连/系统/自定义代理切换**、**补帧 3 秒速选指南** 以及一键硬件环境诊断复制。
+
+---
+
+### 📱 5. Android 移动端 · 直播广场 / 竖屏直播间 / 我的关注
+
+![Android 移动端三屏联展](https://raw.githubusercontent.com/Nuanyouyou/Velo-Live/main/docs/screenshots/android-showcase.png)
+
+- 🏠 **直播广场（左）**：延续桌面端温润亚麻浅色与丝绒深色双主题，支持三平台滑块平滑切换、焦点大卡与精致双列小卡片，点击封面右上角爱心可一键关注。
+- 📺 **竖屏与横屏直播间（中）**：
+  - 📐 竖屏支持 16:9 舞台上方画质/线路独立切换、实时飘屏弹幕与下方聊天卡片流，底部提供「弹幕设置」（字号/速度/**最低 10% 不透明度**/区域/**关键词屏蔽**）与快捷发弹幕栏；
+  - 🎚️ 横屏全屏支持左侧上下滑动调节屏幕亮度、右侧上下滑动调节音量，右下角更配备 **「我的关注」常驻快切列表**，点选其他主播可原地丝滑切台；
+  - 🪟 支持系统 **画中画（PiP）小窗** 及「小窗显示弹幕」开关，并内置 **FLV 音频头 0ms 自动修复** 与 **IPv4 优先弱网断连自愈**。
+- ❤️ **我的关注（右）**：实时同步各平台开播状态，顶部一览开播人数与横向头像光环一键直达，清晰区分「正在热播（🟢 绿点）」与「暂未开播（🔴 红点）」。
 
 ---
 
 ## 🎯 双端核心能力对比
 
-| 功能模块 | Windows PC 桌面端 (`LiveFlow/`) | Android 移动端 (`VeloAndroid/`) |
+| 功能模块 | 🖥️ Windows PC 桌面端 · Velo Live | 📱 Android 移动端 · Velo Live |
 | :--- | :--- | :--- |
-| **聚合平台** | 虎牙 / 斗鱼 / B站（广场分区、房间号与链接直达、我的关注） | 虎牙 / 斗鱼 / B站（广场下拉刷新、搜索直达、我的关注与实时开播检测） |
-| **播放核心** | 原生 Win32 托管 `mpv --wid` + 纯 Rust 零拷贝本地流中继 | Media3 ExoPlayer + MediaCodec 原生硬解 + FLV 音频头 0ms 自动修复 |
-| **AI 120fps 补帧** | **支持**：DRBA 清晰/轻量、RIFE v4.6、MVTools、RTX VSR（N/A/I 卡自适应） | **不含补帧**（专注轻量、低功耗、纯净原生硬解观影） |
-| **实时弹幕** | 纯 Rust 原生 WebSocket + 120Hz ASS 亚像素弹幕 + 右侧聊天室与发送栏 | 纯 Kotlin RFC 6455 TLS WebSocket 持续弹幕、10%–100% 不透明度、**关键词屏蔽** |
-| **观影模式** | 窗口 / 窗口全屏 (`T`) / 真全屏 (`F`) / 置顶锁比例小窗 (`P`) / 画质监控 (`I`) / **一键无损录屏** | 竖屏 / 横屏全屏（**加大磨砂亮度与音量条** + **右侧常驻关注快切列表**）/ 系统 PiP 小窗弹幕 |
-| **账号与网络** | B站扫码登录 / 斗鱼 Cookie 指引（仅本机使用）、直连/系统/自定义代理 | B站扫码（支持单机存图相册扫码）& 手机网页登录、斗鱼网页登录、IPv4 优先与弱网自愈 |
+| 🌐 **聚合平台** | 虎牙 / 斗鱼 / B站（广场分区、房间号与链接直达、我的关注） | 虎牙 / 斗鱼 / B站（广场下拉刷新、搜索直达、我的关注与实时开播检测） |
+| 🎞️ **播放核心** | 原生 Win32 托管 `mpv --wid` + 纯 Rust 零拷贝本地流中继 | Media3 ExoPlayer + MediaCodec 原生硬解 + FLV 音频头 0ms 自动修复 |
+| ⚡ **AI 120fps 补帧** | **支持**：DRBA 清晰/轻量、RIFE v4.6、MVTools、RTX VSR（可选不安装补帧的 47MB 轻量版） | **不含补帧**（专注轻量、低功耗、纯净原生硬解观影） |
+| 💬 **实时弹幕** | 纯 Rust 原生 WebSocket + 120Hz ASS 亚像素弹幕 + 右侧聊天室与发送栏 | 纯 Kotlin RFC 6455 TLS WebSocket 持续弹幕、10%–100% 不透明度、**关键词屏蔽** |
+| 🪟 **观影模式** | 窗口 / 窗口全屏 (`T`) / 真全屏 (`F`) / 置顶锁比例小窗 (`P`) / 透明画质监控 (`I`) / **一键无损录屏** | 竖屏 / 横屏全屏（滑动亮度音量条 + **右侧常驻关注快切列表**）/ 系统 PiP 小窗弹幕 |
+| 🔐 **账号与网络** | B站扫码登录 / 斗鱼 Cookie 指引（仅本机使用）、直连/系统/自定义代理 | B站扫码（支持单机存图相册扫码）& 手机网页登录、斗鱼网页登录、IPv4 优先与弱网自愈 |
 
 ---
 
@@ -110,11 +110,11 @@
 
 | 平台 | 文件名 | 说明 |
 | :--- | :--- | :--- |
-| **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.0-win-x64-setup.exe` | 标准中文向导安装包，自动创建开始菜单与桌面快捷方式 |
-| **Windows x64（绿色便携版）** | `Velo-Live-2.3.0-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
-| **Android 8.0+（正式签名 APK）** | `Velo-Live-1.5.0-android.apk` | 独立正式签名安装包，支持主流 Android 手机与平板 |
+| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.1-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」 |
+| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.1-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
+| 📱 **Android 8.0+（正式签名 APK）** | `Velo-Live-1.5.0-android.apk` | 独立正式签名安装包，支持主流 Android 手机与平板 |
 
-### PC 端常用快捷键
+### ⌨️ PC 端常用快捷键
 - `F` / `F11` / 双击画面：切换或退出全屏　｜　`T`：窗口内全屏　｜　`P`：迷你置顶小窗
 - `Space`：暂停 / 恢复　｜　`M`：静音　｜　`D`：弹幕开关　｜　`I`：实时视频画质监控　｜　`Esc`：退出全屏
 
@@ -133,7 +133,7 @@ Velo-Live/
 └── LICENSE          # MIT 开源协议
 ```
 
-### 1. 构建 Windows PC 桌面端
+### 🖥️ 1. 构建 Windows PC 桌面端
 前置依赖：Node.js 20+、Rust 工具链（stable）、Windows WebView2。
 
 ```bash
@@ -143,7 +143,7 @@ npm run tauri build
 ```
 > 注：Release 构建请务必使用 `npm run tauri build`（或 `cargo build --release --features custom-protocol`）以启用内嵌前端资源。
 
-### 2. 构建 Android 移动端
+### 📱 2. 构建 Android 移动端
 前置依赖：JDK 17、Android SDK（API 35/36）、Gradle 8.13+。
 
 ```bash
@@ -156,11 +156,11 @@ gradle assembleRelease --no-daemon
 
 ## 🙏 开源组件与致谢
 
-- [mpv](https://mpv.io/) & [hooke007/mpv_PlayKit](https://github.com/hooke007/mpv_PlayKit) — 强大的本地播放内核与 VapourSynth 补帧生态
-- [VapourSynth](https://www.vapoursynth.com/) / k7sfunc / DRBA / RIFE / MVTools — 实时光流与 AI 补帧算法
-- [7-Zip](https://www.7-zip.org/) (`7zr.exe`, Public Domain) — PC 端引擎向导多算法 7z 解压支持
-- [Tauri v2](https://tauri.app/) / [Rust](https://www.rust-lang.org/) / [Vue 3](https://vuejs.org/) / [Tailwind CSS](https://tailwindcss.com/)
-- [Jetpack Compose](https://developer.android.com/compose) / [AndroidX Media3](https://developer.android.com/media/media3) / [OkHttp](https://square.github.io/okhttp/) / [ZXing](https://github.com/zxing/zxing)
+- 🎬 [mpv](https://mpv.io/) & [hooke007/mpv_PlayKit](https://github.com/hooke007/mpv_PlayKit) — 强大的本地播放内核与 VapourSynth 补帧生态
+- ✨ [VapourSynth](https://www.vapoursynth.com/) / k7sfunc / DRBA / RIFE / MVTools — 实时光流与 AI 补帧算法
+- 📦 [7-Zip](https://www.7-zip.org/) (`7zr.exe`, Public Domain) — PC 端引擎向导多算法 7z 解压支持
+- 🦀 [Tauri v2](https://tauri.app/) / [Rust](https://www.rust-lang.org/) / [Vue 3](https://vuejs.org/) / [Tailwind CSS](https://tailwindcss.com/)
+- 🤖 [Jetpack Compose](https://developer.android.com/compose) / [AndroidX Media3](https://developer.android.com/media/media3) / [OkHttp](https://square.github.io/okhttp/) / [ZXing](https://github.com/zxing/zxing)
 
 ---
 

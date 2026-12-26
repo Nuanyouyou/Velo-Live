@@ -95,7 +95,7 @@ const activeAspectShort = computed(() => {
 function getMenuWidth(menu: Exclude<HudMenu, null>): number {
   if (menu === "line") return 180;
   if (menu === "quality") return 292;
-  if (menu === "engine") return 232;
+  if (menu === "engine") return 316;
   if (menu === "aspect") return 226;
   return 296;
 }
@@ -382,24 +382,37 @@ async function enterWindowFullscreen() {
       </div>
 
       <div v-else-if="activeMenu === 'engine'" class="p-1.5 space-y-0.5">
-        <div class="px-2.5 py-1 text-[11px] text-[var(--text-muted)]">补帧 / 超分模式</div>
+        <div class="px-2.5 py-1 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+          <span>补帧 / 超分模式</span>
+          <span class="text-[10px]">按显卡自由切换</span>
+        </div>
         <button
           v-for="opt in visibleEngines"
           :key="opt.id"
           type="button"
           :disabled="!opt.available"
-          class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors gap-2"
+          class="w-full px-2.5 py-2 rounded-lg flex items-start justify-between text-left transition-colors gap-2"
           :class="
             !opt.available
               ? 'text-[var(--text-muted)] opacity-45 cursor-not-allowed'
               : selectedEngine === opt.id
-                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium cursor-pointer'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer'
                 : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
           "
           @click="opt.available && chooseEngine(opt.id)"
         >
-          <span class="truncate">{{ opt.name }}</span>
-          <Check v-if="selectedEngine === opt.id" class="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="font-medium truncate">{{ opt.name }}</span>
+              <span v-if="opt.backend_label" class="text-[9.5px] font-mono-tech opacity-65 shrink-0">
+                {{ opt.backend_label }}
+              </span>
+            </div>
+            <div class="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
+              {{ opt.summary }}
+            </div>
+          </div>
+          <Check v-if="selectedEngine === opt.id" class="w-3.5 h-3.5 text-[var(--accent)] shrink-0 mt-0.5" />
         </button>
       </div>
 

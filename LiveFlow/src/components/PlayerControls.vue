@@ -35,8 +35,8 @@ const activePopover = ref<PopoverKind | null>(null);
 let resizeObs: ResizeObserver | null = null;
 let unlistenPopClosed: UnlistenFn | null = null;
 
-// 当窗口缩窄到 600px 以下导致行内音量条隐藏时，悬停音量图标自动向上展开竖向蓝色音量条
-const isVolumeCompact = computed(() => barWidth.value > 0 && barWidth.value <= 600);
+// 当窗口缩窄到 700px 以下导致行内音量条隐藏时，悬停音量图标自动向上展开竖向音量条
+const isVolumeCompact = computed(() => barWidth.value > 0 && barWidth.value <= 700);
 
 const isPaused = computed(() => store.telemetry.paused);
 const isPlayingActive = computed(() =>
@@ -129,7 +129,7 @@ function calcPopoverDimensions(kind: PopoverKind): { w: number; h: number } {
   }
   if (kind === "engine") {
     const rows = Math.max(1, store.adaptiveEngineOptions.length);
-    return { w: 256, h: Math.min(316, 44 + rows * 32) };
+    return { w: 326, h: Math.min(410, 44 + rows * 52) };
   }
   return { w: 222, h: 44 + ASPECT_OPTIONS.length * 32 };
 }
@@ -284,11 +284,11 @@ function openDrawerTab(tab: "chat" | "danmaku" | "quality") {
     </div>
 
     <!-- 中间自适应槽：IINA 温润悬浮参数胶囊，所有菜单仍通过 Tauri Owned Popover 向上浮出 -->
-    <div class="flex-1 min-w-0 flex items-center justify-center">
+    <div class="flex-1 min-w-0 overflow-hidden flex items-center justify-center">
       <div
         role="group"
         aria-label="画质与弹幕控制"
-        class="max-w-full flex items-center gap-1 p-[3px] rounded-full bg-[var(--bg-surface-alt)] border border-[var(--border-subtle)]"
+        class="max-w-full flex items-center gap-1 p-[3px] rounded-full bg-[var(--bg-surface-alt)] border border-[var(--border-subtle)] overflow-hidden"
       >
         <button
           v-if="streamLines.length"
@@ -317,7 +317,7 @@ function openDrawerTab(tab: "chat" | "danmaku" | "quality") {
           aria-haspopup="menu"
           :aria-expanded="activePopover === 'quality'"
           :title="`${activeQualityLabel}（点击切换当前线路画质）`"
-          class="pc-quality-select velo-press h-7 px-2.5 rounded-full text-[11.5px] whitespace-nowrap flex items-center gap-1 transition-colors cursor-pointer max-w-[250px] min-w-0"
+          class="pc-quality-select velo-press h-7 px-2.5 rounded-full text-[11.5px] whitespace-nowrap flex items-center gap-1 transition-colors cursor-pointer max-w-[235px] min-w-[68px]"
           :class="
             activePopover === 'quality'
               ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] font-semibold shadow-sm'

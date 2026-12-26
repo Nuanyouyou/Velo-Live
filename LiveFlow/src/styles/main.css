@@ -324,58 +324,72 @@ input[type="range"] {
   overflow: hidden;
 }
 
-/* 底部控制栏容器查询：按实际视频区宽度自动收敛，窄窗口绝不堆叠重叠 */
+/* 底部控制栏容器查询：按实际视频区宽度精确分阶收敛，窄窗口绝不出现按钮堆叠或画质文字被压扁 */
 .player-bar-container {
   container-type: inline-size;
 }
 
-@container (max-width: 920px) {
+@container (max-width: 960px) {
   .pc-quality-select {
-    max-width: 196px;
+    max-width: 172px;
   }
 }
 
-@container (max-width: 820px) {
+@container (max-width: 870px) {
   .pc-vol-pct {
     display: none;
   }
   .pc-quality-select {
-    max-width: 148px;
+    max-width: 142px;
   }
 }
 
-@container (max-width: 710px) {
+@container (max-width: 790px) {
   .pc-vol-slider {
-    width: 48px;
+    width: 46px;
   }
   .pc-aspect-select {
     display: none;
+  }
+  .pc-dm-label {
+    display: none;
+  }
+  .pc-quality-select {
+    max-width: 126px;
+  }
+}
+
+@container (max-width: 700px) {
+  .pc-vol-slider {
+    display: none;
+  }
+  .pc-line-select,
+  .pc-quality-select,
+  .pc-engine-select {
+    padding-inline: 0.5rem;
   }
   .pc-quality-select {
     max-width: 112px;
   }
 }
 
-@container (max-width: 600px) {
-  .pc-vol-slider {
-    display: none;
-  }
-  .pc-engine-select {
-    display: none;
-  }
-  .pc-dm-label {
-    display: none;
-  }
-}
-
-@container (max-width: 480px) {
-  .pc-line-select,
+@container (max-width: 615px) {
+  .pc-engine-select,
   .pc-sep-mid,
   .pc-tune-btn {
     display: none;
   }
   .pc-quality-select {
-    max-width: 88px;
+    max-width: 116px;
+  }
+}
+
+@container (max-width: 500px) {
+  .pc-line-select {
+    display: none;
+  }
+  .pc-quality-select {
+    max-width: 96px;
   }
 }
 

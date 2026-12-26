@@ -315,6 +315,13 @@ async function cancelInstall() {
   }
 }
 
+function goToStep2(presetPackId?: "standard_dml" | "vs_nv" | "no_vs") {
+  if (presetPackId) {
+    selectedPackId.value = presetPackId;
+  }
+  step.value = 2;
+}
+
 function finishWizard() {
   store.setupWizardOpen = false;
   store.showToast("流帧直播 · Velo Live 播放引擎已就绪，开始畅享高刷直播！", 3000);
@@ -346,7 +353,7 @@ onBeforeUnmount(() => {
               流帧直播 · Velo Live 引擎配置与多显卡自适应向导
             </h2>
             <p class="text-[11.5px] text-[var(--text-muted)] mt-0.5 truncate">
-              自动识别 NVIDIA / AMD / Intel 显卡并匹配最佳 120fps 补帧后端
+              支持自动匹配 120fps AI 补帧，也支持「不安装补帧」纯净聚合轻量模式
             </p>
           </div>
         </div>
@@ -513,7 +520,7 @@ onBeforeUnmount(() => {
 
           <template v-else-if="manifest">
             <div class="flex items-center justify-between text-[11.5px] text-[var(--text-muted)]">
-              <span>选择适配您显卡的引擎组件包</span>
+              <span>选择安装方案（可按需开启补帧，或选择不安装补帧）</span>
               <span class="font-mono-tech">
                 发行版 {{ manifest.tag }}
               </span>
@@ -610,7 +617,7 @@ onBeforeUnmount(() => {
                 </label>
                 <label class="inline-flex items-center gap-2 text-[var(--text-secondary)] cursor-pointer select-none">
                   <input v-model="applyRecommended" type="checkbox" />
-                  <span>完成后自动应用最佳补帧模式</span>
+                  <span>{{ selectedPackId === "no_vs" ? "完成后设为「原画直出」纯净播放模式" : "完成后自动应用最佳补帧模式" }}</span>
                 </label>
               </div>
             </section>
@@ -694,8 +701,8 @@ onBeforeUnmount(() => {
                 路径：{{ progress.mpv_path || doctor.mpv_path }}
               </div>
               <div class="text-[11.5px] text-[var(--text-secondary)]">
-                推理后端：<strong class="text-[var(--text-primary)]">{{ doctor.active_backend_label }}</strong>
-                · 已推荐默认模式：<strong class="text-[var(--text-primary)]">{{ doctor.recommended_engine.toUpperCase() }}</strong>
+                推理后端：<strong class="text-[var(--text-primary)]">{{ selectedPackId === "no_vs" ? "纯净硬解直出（无补帧）" : doctor.active_backend_label }}</strong>
+                · 当前默认模式：<strong class="text-[var(--text-primary)]">{{ selectedPackId === "no_vs" ? "原画直出" : doctor.recommended_engine.toUpperCase() }}</strong>
               </div>
             </div>
           </section>
@@ -714,19 +721,27 @@ onBeforeUnmount(() => {
             <span>手动选择本地 mpv.exe</span>
           </button>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap justify-end">
             <button
               v-if="doctor?.mpv_found"
               type="button"
-              class="velo-press h-8.5 px-3.5 rounded-xl bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-active)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              class="velo-press h-8.5 px-3 rounded-xl bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-active)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               @click="closeWizard"
             >
               保持当前配置
             </button>
             <button
               type="button"
+              title="仅安装约 47 MB 纯净 MPV 播放器，不下载任何 AI 补帧模型"
+              class="velo-press h-8.5 px-3.5 rounded-xl bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-active)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              @click="goToStep2('no_vs')"
+            >
+              仅看直播（不装补帧）
+            </button>
+            <button
+              type="button"
               class="velo-press h-8.5 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-              @click="step = 2"
+              @click="goToStep2()"
             >
               <Download class="w-3.5 h-3.5" />
               <span>在线一键部署引擎</span>

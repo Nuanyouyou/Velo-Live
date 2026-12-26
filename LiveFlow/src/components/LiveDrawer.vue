@@ -477,6 +477,9 @@ function selectAspect(mode: AspectMode) {
                 {{ opt.backend_label || opt.short }}
               </span>
             </div>
+            <div class="text-[10.5px] font-medium text-[var(--accent-text)] mt-0.5">
+              {{ opt.bestFor }}
+            </div>
             <p class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
               {{ !opt.available && opt.reason ? opt.reason : opt.desc }}
             </p>

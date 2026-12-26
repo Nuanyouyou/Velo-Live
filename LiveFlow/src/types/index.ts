@@ -1,7 +1,7 @@
 export const APP_META = {
   name: "流帧直播 · Velo Live",
-  version: "2.3.0",
-  build: "2026.12.25",
+  version: "2.3.1",
+  build: "2026.12.26",
   channel: "Stable · Windows x64",
   arch: "Tauri v2 · Pure Rust · Vue 3",
 } as const;
@@ -364,49 +364,65 @@ export const ENGINE_OPTIONS: Array<{
   id: EngineType;
   name: string;
   short: string;
+  bestFor: string;
+  summary: string;
   desc: string;
 }> = [
   {
     id: "drba",
     name: "DRBA 清晰补帧",
     short: "DRBA 120",
-    desc: "全分辨率 AI 光流 + 静态准星防抖 + RCAS 锐化（N 卡走 TensorRT，A/I 卡自动走 DirectML）",
+    bestFor: "独显首选 · 画面最顺滑清晰",
+    summary: "60→120帧 AI 补帧，文字与准星边缘最清晰",
+    desc: "把 60 帧直播实时补成 120 帧，在高速 FPS/MOBA 画面中消除拖影，同时保护准星与界面文字不糊。推荐 NVIDIA RTX 独显或高端 A/I 独显开启。",
   },
   {
     id: "drba_lite",
     name: "DRBA 轻量补帧",
     short: "DRBA 轻量",
-    desc: "半分辨率 AI 光流，大幅降低 GPU 占用，适合中端显卡或边玩游戏边看直播",
+    bestFor: "主流独显 / 边玩游戏边看推荐",
+    summary: "更省显卡的 120 帧 AI 补帧，流畅与温度兼顾",
+    desc: "保留 60→120 帧丝滑感，但显卡负载降低约一半。适合 AMD/Intel 独显、笔记本或一边打游戏一边在副屏看直播。",
   },
   {
     id: "rife",
     name: "RIFE v4.6 补帧",
     short: "RIFE 120",
-    desc: "经典 RIFE AI 光流模型，全显卡自适应 TensorRT / DirectML / Vulkan",
+    bestFor: "动画 / 电影 / 慢节奏直播",
+    summary: "经典柔和 AI 补帧，动态过渡更圆润",
+    desc: "经典 AI 补帧模型，镜头平移和大动态场景过渡柔和自然；如果觉得 DRBA 在个别画面偏锐利，可以切到 RIFE 对比体验。",
   },
   {
     id: "mvt",
     name: "MVTools 流畅补帧",
     short: "MVT 120",
-    desc: "通用 CPU 运动补偿光流，零 AI 显存门槛，轻薄本核显也能稳跑 2× 流畅倍帧",
+    bestFor: "核显 / 轻薄本也能 120 帧",
+    summary: "纯 CPU 传统光流倍帧，不吃显卡也能变丝滑",
+    desc: "不依赖独立显卡和 AI 模型，仅靠 CPU 就能把直播帧率翻倍。适合没有独显的轻薄本、办公本或集成核显用户。",
   },
   {
     id: "svp",
     name: "SVPflow 光流补帧",
     short: "SVP 120",
-    desc: "经典 SVP OpenCL 实时光流（需用户自行扩展 svpflow 插件）",
+    bestFor: "进阶玩家可选",
+    summary: "经典传统光流补帧（需自行安装 SVP 插件）",
+    desc: "经典 SVP OpenCL 实时光流补帧方案，适合已自行安装 svpflow 插件的进阶玩家使用。",
   },
   {
     id: "vsr",
-    name: "NVIDIA RTX VSR",
-    short: "RTX VSR 60",
-    desc: "60fps 硬解直通 RTX 显卡硬件超分辨率，低延迟且不抢占补帧算力",
+    name: "NVIDIA RTX VSR 超分",
+    short: "RTX VSR",
+    bestFor: "RTX 显卡专属 · 只提画质不补帧",
+    summary: "保持原帧率，用 RTX AI 把模糊画面变高清",
+    desc: "不增加帧率（保持 60 帧），专门利用 NVIDIA RTX 显卡消除低码率直播的马赛克与模糊感，延迟极低且风扇安静。",
   },
   {
     id: "none",
-    name: "原画直出",
-    short: "原画 60",
-    desc: "关闭补帧与超分，最低显卡功耗播放并保留 RCAS 锐化",
+    name: "原画直出（关闭补帧）",
+    short: "原画直出",
+    bestFor: "省电静音 / 纯聚合看直播",
+    summary: "不补帧、不超分，最低占用直接看原始直播",
+    desc: "关闭所有补帧与超分算法，直接使用显卡原生硬解播放原始画面，功耗最低、发热最小，适合只想当作纯净聚合直播客户端使用。",
   },
 ];
 

@@ -129,13 +129,13 @@ async function closeWin() {
   <header
     v-show="!store.isFullscreen && !store.isMiniMode && !store.isWindowFullscreen"
     data-tauri-drag-region
-    class="theme-surface h-[54px] shrink-0 bg-[var(--bg-chrome)] border-b border-[var(--border-subtle)] grid grid-cols-[1fr_minmax(280px,440px)_1fr] items-center px-4 gap-4 select-none z-20"
+    class="theme-surface h-[54px] shrink-0 bg-[var(--bg-chrome)] border-b border-[var(--border-subtle)] flex items-center justify-between px-3.5 gap-3 select-none z-20"
     @dblclick.self="toggleMaxWin"
   >
     <!-- 左侧：侧栏收折时显示「展开按钮 + 方案 B 轻盈品牌与导航」；侧栏展开时显示清爽当前页面上下文 -->
     <div
       data-tauri-drag-region
-      class="flex items-center gap-3 min-w-0"
+      class="flex items-center gap-2.5 shrink-0 min-w-0"
       @dblclick.self="toggleMaxWin"
     >
       <template v-if="store.leftRailCollapsed">
@@ -152,21 +152,21 @@ async function closeWin() {
         <button
           type="button"
           title="返回直播广场"
-          class="inline-flex items-center gap-2 text-[var(--text-primary)] hover:opacity-85 transition-opacity cursor-pointer shrink-0 mr-2"
+          class="inline-flex items-center gap-2 text-[var(--text-primary)] hover:opacity-85 transition-opacity cursor-pointer shrink-0 mr-1"
           @click="store.navigateToDiscover()"
         >
           <VeloLogo :size="21" />
-          <span class="inline-flex items-baseline gap-1.5">
+          <span class="inline-flex items-baseline gap-1.5 whitespace-nowrap">
             <span class="font-display text-[14.5px] font-bold tracking-[0.02em]">流帧直播</span>
-            <span class="font-serif-editorial text-[12px] text-[var(--text-secondary)]">Velo Live</span>
+            <span class="hidden xl:inline font-serif-editorial text-[12px] text-[var(--text-secondary)]">Velo Live</span>
           </span>
         </button>
 
-        <!-- 方案 B 标志性无边框文字导航（直播间双层顶栏体验） -->
-        <nav aria-label="快捷导航" class="hidden md:flex items-center gap-5 shrink-0">
+        <!-- 方案 B 标志性无边框文字导航（直播间双层顶栏体验，窄窗口自动紧凑绝不重叠） -->
+        <nav aria-label="快捷导航" class="flex items-center gap-3 lg:gap-5 shrink-0 whitespace-nowrap">
           <button
             type="button"
-            class="top-text-nav"
+            class="top-text-nav whitespace-nowrap"
             :class="store.activePage === 'home' && store.homeTab === 'discover' ? 'is-active' : ''"
             @click="store.navigateToDiscover()"
           >
@@ -177,7 +177,7 @@ async function closeWin() {
           </button>
           <button
             type="button"
-            class="top-text-nav"
+            class="top-text-nav whitespace-nowrap"
             :class="store.activePage === 'home' && store.homeTab === 'favorites' ? 'is-active' : ''"
             @click="store.navigateToFavorites()"
           >
@@ -194,7 +194,7 @@ async function closeWin() {
           </button>
           <button
             type="button"
-            class="top-text-nav"
+            class="top-text-nav whitespace-nowrap"
             :class="store.activePage === 'live' ? 'is-active' : ''"
             @click="store.setActivePage('live')"
           >
@@ -226,9 +226,9 @@ async function closeWin() {
       </template>
     </div>
 
-    <!-- 中央：方案 B 温润无边界胶囊搜索（内置虎牙/斗鱼/B站一键切换，永不遮挡 MPV） -->
+    <!-- 中央：方案 B 温润无边界胶囊搜索（窄窗口自动收缩宽度，永不与导航重叠） -->
     <form
-      class="w-full h-9 rounded-full bg-[var(--bg-input)] border border-[var(--border-subtle)] focus-within:border-[var(--accent-border)] focus-within:bg-[var(--bg-surface)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] pl-1 pr-2.5 flex items-center gap-1.5 transition-all duration-200"
+      class="flex-1 min-w-[180px] max-w-[440px] mx-auto h-9 rounded-full bg-[var(--bg-input)] border border-[var(--border-subtle)] focus-within:border-[var(--accent-border)] focus-within:bg-[var(--bg-surface)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] pl-1 pr-2.5 flex items-center gap-1.5 transition-all duration-200 overflow-hidden"
       @submit.prevent="handleQuickOpen"
     >
       <div
@@ -249,7 +249,7 @@ async function closeWin() {
           type="button"
           :title="p.name"
           :aria-pressed="searchPlatform === p.id"
-          class="relative z-10 h-7 px-2.5 rounded-full text-[11.5px] transition-colors duration-200 cursor-pointer"
+          class="relative z-10 h-7 px-2 rounded-full text-[11.5px] whitespace-nowrap transition-colors duration-200 cursor-pointer"
           :class="
             searchPlatform === p.id
               ? 'text-[var(--text-primary)] font-semibold'
@@ -267,8 +267,8 @@ async function closeWin() {
       <input
         v-model="roomInput"
         type="text"
-        placeholder="输入房间号或粘贴 虎牙 / 斗鱼 / B站 链接…"
-        class="w-full min-w-0 bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        placeholder="输入房间号或粘贴直播间链接…"
+        class="flex-1 min-w-0 bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         @input="onSearchInput"
       />
 
@@ -285,7 +285,7 @@ async function closeWin() {
     <!-- 右侧：明暗切换 + 设置 + Windows 原生极简三键 -->
     <div
       data-tauri-drag-region
-      class="flex items-center justify-end gap-1"
+      class="flex items-center justify-end gap-1 shrink-0"
       @dblclick.self="toggleMaxWin"
     >
       <button

@@ -1101,11 +1101,23 @@ const capabilityChips = computed(() => {
 
           <section class="space-y-2.5">
             <div class="flex items-center justify-between">
-              <div class="text-[12.5px] font-medium text-[var(--text-primary)]">默认补帧模式</div>
+              <div class="text-[12.5px] font-medium text-[var(--text-primary)]">默认补帧 / 超分模式</div>
               <span v-if="store.doctor" class="text-[11px] text-[var(--text-muted)]">
                 已按 {{ gpuVendorLabel(store.doctor.gpu_vendor) }} 显卡自动标记适配状态
               </span>
             </div>
+
+            <!-- 面向普通用户的 3 秒速选指南 -->
+            <div class="p-3 rounded-xl bg-[var(--bg-surface-alt)]/75 border border-[var(--border-subtle)] text-[11.5px] text-[var(--text-secondary)] leading-relaxed space-y-1">
+              <div class="font-medium text-[var(--text-primary)]">不知道怎么选？3 秒速选指南：</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px]">
+                <span>· <strong>RTX / 高端独显</strong>：选「DRBA 清晰补帧」，120 帧最丝滑</span>
+                <span>· <strong>AMD / Intel / 边玩游戏边看</strong>：选「DRBA 轻量补帧」更省显卡</span>
+                <span>· <strong>核显 / 轻薄本</strong>：选「MVTools 流畅补帧」或「原画直出」</span>
+                <span>· <strong>只想要更清晰的画质、不补帧</strong>：RTX 显卡选「RTX VSR 超分」</span>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label
                 v-for="opt in store.adaptiveEngineOptions"
@@ -1141,6 +1153,9 @@ const capabilityChips = computed(() => {
                     >
                       {{ opt.backend_label }}
                     </span>
+                  </div>
+                  <div class="text-[10.5px] font-medium text-[var(--accent-text)] mt-0.5">
+                    {{ opt.bestFor }}
                   </div>
                   <div class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
                     {{ !opt.available && opt.reason ? opt.reason : opt.desc }}
@@ -1434,6 +1449,15 @@ const capabilityChips = computed(() => {
             <div class="text-[13px] font-medium text-[var(--text-primary)]">版本迭代记录</div>
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.1</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 窄窗布局、监控浮窗与轻量无补帧安装优化</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  安装向导新增「纯净聚合直播版（不安装补帧，约 47 MB）」与内置 7-Zip 全包静默解压；修复窄窗口顶栏与底栏按钮重叠、点击监控浮窗主窗沉底问题；视频监控底板更通透，并为所有补帧与超分模式补充通俗易懂的选型说明。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
                 <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.0</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 正式更名「流帧直播 · Velo Live」与开源发布</span>

@@ -296,16 +296,16 @@ fn build_packs_from_assets(tag: &str, assets: &[(String, String, u64)]) -> Vec<E
         let size_mb = (base_novs.size_bytes / (1024 * 1024)).max(45);
         packs.push(EnginePackInfo {
             id: "no_vs".into(),
-            name: "精简原画播放版 (无 AI 补帧组件)".into(),
-            subtitle: format!("mpv_PlayKit {tag} · 极小体积"),
-            badge: "低占用 / RTX VSR 专用".into(),
+            name: "纯净聚合直播版（不安装补帧）".into(),
+            subtitle: format!("mpv_PlayKit {tag} · 仅约 {size_mb} MB · 秒装即看"),
+            badge: "不装补帧 · 极速轻量".into(),
             size_mb,
             required_free_mb: 350,
-            supported_gpus: vec!["任意显卡".into()],
+            supported_gpus: vec!["任意电脑 / 核显 / 独显".into()],
             features: vec![
-                "仅约 47 MB，纯净 MPV 核心 + 电竞 FidelityFX RCAS 锐化着色器".into(),
-                "适合仅观看原画直出或使用 NVIDIA RTX VSR 硬件超分的用户".into(),
-                "后续可随时通过向导升级为标准补帧版或 TensorRT 满血版".into(),
+                "仅安装纯净 MPV 播放内核与电竞锐化，不下载任何 AI 补帧模型".into(),
+                "适合只想当作纯净无广告聚合直播客户端、不追求补帧或配置轻薄本的用户".into(),
+                "后续若想体验 120fps 补帧，可随时在「偏好设置 → 引擎安装向导」一键升级".into(),
             ],
             files: vec![base_novs.clone()],
         });
@@ -1590,7 +1590,22 @@ where
         };
 
         if pack_id_clone == "standard_dml" {
-            extract_sfx_exe(&dl_paths_clone[0], &target_clone, &cancel_extract)?;
+            // 优先使用内置 7-Zip 26.04 直接解压 SFX .exe（实时进度回报且避免 Windows SmartScreen 拦截执行）
+            let rep = report_extract.clone();
+            if extract_7z_archive(
+                &dl_paths_clone[0..1],
+                &target_clone,
+                &dl_dir_clone,
+                &cancel_extract,
+                move |pct| rep(pct, 83.0, 13.0, "正在静默解压标准补帧引擎"),
+            )
+            .is_err()
+            {
+                if *cancel_extract.borrow() {
+                    return Err("已取消安装（已保留下载缓存）".into());
+                }
+                extract_sfx_exe(&dl_paths_clone[0], &target_clone, &cancel_extract)?;
+            }
         } else if pack_id_clone == "no_vs" {
             let rep = report_extract.clone();
             extract_7z_archive(

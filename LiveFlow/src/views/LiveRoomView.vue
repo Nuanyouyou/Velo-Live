@@ -62,7 +62,7 @@ function onRoomContextMenu(e: MouseEvent) {
       <!-- 方案 B 第二层柔和影院房头条（与顶部 TitleBar 构成优雅双层顶栏） -->
       <div
         v-show="!store.isFullscreen && !store.isMiniMode && !store.isWindowFullscreen"
-        class="theme-surface h-[54px] shrink-0 bg-[var(--bg-canvas)] border-b border-[var(--border-subtle)] px-5 flex items-center justify-between gap-4"
+        class="theme-surface h-[54px] shrink-0 bg-[var(--bg-canvas)] border-b border-[var(--border-subtle)] px-3.5 lg:px-5 flex items-center justify-between gap-2.5 lg:gap-4 overflow-hidden"
       >
         <div class="flex items-center gap-3 min-w-0">
           <button

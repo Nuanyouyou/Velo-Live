@@ -296,17 +296,31 @@ fn bring_topmost(win: &tauri::WebviewWindow) {
 
 /// 彻底隐藏 Win32 悬浮窗：直接调用 Win32 ShowWindow(SW_HIDE) 并同步通知 tao，
 /// 避免仅用 SetWindowPos(SWP_SHOWWINDOW) 显示后 tao 内部缓存认为窗口仍隐藏而跳过 hide()。
+/// 若关闭前悬浮窗本身处于前台，先把焦点交回给它的 Owner（主窗口），防止 Windows 把焦点切到其他软件。
 fn hide_overlay_window(win: &tauri::WebviewWindow) {
     #[cfg(windows)]
     {
         use core::ffi::c_void;
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetForegroundWindow, GetWindowLongPtrW, IsIconic, IsWindowVisible, SetForegroundWindow,
+            ShowWindow, GWLP_HWNDPARENT, SW_HIDE,
+        };
         if let Ok(wh) = win.window_handle() {
             if let RawWindowHandle::Win32(h) = wh.as_raw() {
                 unsafe {
-                    let _ = ShowWindow(HWND(h.hwnd.get() as *mut c_void), SW_HIDE);
+                    let hwnd = HWND(h.hwnd.get() as *mut c_void);
+                    if GetForegroundWindow() == hwnd {
+                        let owner_raw = GetWindowLongPtrW(hwnd, GWLP_HWNDPARENT);
+                        if owner_raw != 0 {
+                            let owner = HWND(owner_raw as *mut c_void);
+                            if IsWindowVisible(owner).as_bool() && !IsIconic(owner).as_bool() {
+                                let _ = SetForegroundWindow(owner);
+                            }
+                        }
+                    }
+                    let _ = ShowWindow(hwnd, SW_HIDE);
                 }
             }
         }
@@ -316,8 +330,9 @@ fn hide_overlay_window(win: &tauri::WebviewWindow) {
 
 /// 将悬浮层（如视频画质监控 / 登录弹窗）设为 main 的 Win32 Owned 窗口，
 /// 按场景控制是否置顶以及是否激活焦点：
-/// - `activate = false`：使用 SW_SHOWNOACTIVATE + SWP_NOACTIVATE，绝不抢占主窗口/MPV 键盘焦点；
-/// - `topmost = false`：清除 TOPMOST 并紧贴 main 之上、其他前台软件之下，切走软件时自动沉底。
+/// - 始终携带 `SWP_NOOWNERZORDER`，绝对不触碰或改变主窗口的 Z-order，彻底杜绝弹出监控框时主窗口沉底/最小化；
+/// - `activate = false`：使用 SWP_NOACTIVATE / SW_SHOWNOACTIVATE，绝不抢占主窗口/MPV 键盘焦点；
+/// - `topmost = false`：不设 WS_EX_TOPMOST，依托 Win32 Owned 关系自然紧贴主窗口之上、其他前台软件之下。
 #[cfg(windows)]
 fn position_owned_overlay(
     overlay: &tauri::WebviewWindow,
@@ -333,9 +348,11 @@ fn position_owned_overlay(
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindow, GetWindowLongPtrW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
-        ShowWindow, GWLP_HWNDPARENT, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOW, SW_SHOWNOACTIVATE,
+        GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, IsChild, IsIconic,
+        IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+        GWLP_HWNDPARENT, GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, SWP_NOACTIVATE,
+        SWP_NOOWNERZORDER, SWP_NOZORDER, SWP_SHOWWINDOW, SW_SHOW, SW_SHOWNOACTIVATE,
+        WS_EX_TOPMOST,
     };
 
     let (Ok(owh), Ok(mwh)) = (overlay.window_handle(), owner.window_handle()) else {
@@ -350,51 +367,57 @@ fn position_owned_overlay(
         let overlay_hwnd = HWND(oh.hwnd.get() as *mut c_void);
         let owner_hwnd = HWND(mh.hwnd.get() as *mut c_void);
 
+        // 主窗口已最小化时绝不弹出 Owned 悬浮窗
+        if IsIconic(owner_hwnd).as_bool() {
+            return;
+        }
+
         // 绑定 Owner 关系，使 Z-order 与最小化行为自动跟随主窗口
         if GetWindowLongPtrW(overlay_hwnd, GWLP_HWNDPARENT) != owner_hwnd.0 as isize {
             let _ = SetWindowLongPtrW(overlay_hwnd, GWLP_HWNDPARENT, owner_hwnd.0 as isize);
         }
 
+        // 强制 SWP_NOOWNERZORDER，确保永远不会反向拖低/沉降主窗口
         let base_flags = if activate {
-            SWP_SHOWWINDOW
+            SWP_SHOWWINDOW | SWP_NOOWNERZORDER
         } else {
-            SWP_NOACTIVATE | SWP_SHOWWINDOW
+            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER
         };
 
         if topmost {
             let _ = SetWindowPos(overlay_hwnd, HWND_TOPMOST, x, y, w, h, base_flags);
         } else {
-            // 先确保移除 WS_EX_TOPMOST
-            let _ = SetWindowPos(
-                overlay_hwnd,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
-            // 精确插入到主窗口正上方（遍历跳过自身，若主窗口上方已有其他应用窗口，仍保持在那些窗口之下）
-            let mut prev = GetWindow(owner_hwnd, GW_HWNDPREV).ok();
-            while let Some(p) = prev {
-                if p.0.is_null() {
-                    prev = None;
-                    break;
-                }
-                if p == overlay_hwnd {
-                    prev = GetWindow(p, GW_HWNDPREV).ok();
-                } else {
-                    break;
-                }
+            let ex_style = GetWindowLongPtrW(overlay_hwnd, GWL_EXSTYLE) as u32;
+            let was_topmost = (ex_style & WS_EX_TOPMOST.0) != 0;
+
+            let fg = GetForegroundWindow();
+            let mut fg_pid: u32 = 0;
+            if !fg.0.is_null() {
+                let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
             }
-            let insert_after = prev.unwrap_or(HWND_TOP);
-            let _ = SetWindowPos(overlay_hwnd, insert_after, x, y, w, h, base_flags);
+            let owner_in_fg = fg == owner_hwnd
+                || fg == overlay_hwnd
+                || fg_pid == std::process::id()
+                || (!fg.0.is_null() && IsChild(owner_hwnd, fg).as_bool());
+
+            if was_topmost {
+                // 仅当之前是全局置顶（如从全屏/置顶小窗切回）时移除 WS_EX_TOPMOST
+                let _ = SetWindowPos(overlay_hwnd, HWND_NOTOPMOST, x, y, w, h, base_flags);
+            } else if owner_in_fg || activate {
+                // 本软件在前台时直接将悬浮窗提到非置顶层最上方（严格浮于主窗与 MPV 之上，绝不动主窗 Z-order）
+                let _ = SetWindowPos(overlay_hwnd, HWND_TOP, x, y, w, h, base_flags);
+            } else {
+                // 其他软件在前台时不动 Z-order，仅同步几何坐标，避免盖住用户当前工作软件
+                let _ = SetWindowPos(overlay_hwnd, None, x, y, w, h, base_flags | SWP_NOZORDER);
+            }
         }
 
         if activate {
-            let _ = ShowWindow(overlay_hwnd, SW_SHOW);
+            if !IsWindowVisible(overlay_hwnd).as_bool() {
+                let _ = ShowWindow(overlay_hwnd, SW_SHOW);
+            }
             let _ = SetForegroundWindow(overlay_hwnd);
-        } else {
+        } else if !IsWindowVisible(overlay_hwnd).as_bool() {
             let _ = ShowWindow(overlay_hwnd, SW_SHOWNOACTIVATE);
         }
     }
@@ -2197,11 +2220,10 @@ mod win32_overlay_tests {
     use windows::core::w;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, GetForegroundWindow, GetWindow, GetWindowLongPtrW,
-        IsWindowVisible, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWLP_HWNDPARENT,
-        GWL_EXSTYLE, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WINDOW_EX_STYLE, WS_EX_TOPMOST,
-        WS_POPUP,
+        CreateWindowExW, DestroyWindow, GetForegroundWindow, GetWindowLongPtrW, IsWindowVisible,
+        SetWindowLongPtrW, SetWindowPos, ShowWindow, GWLP_HWNDPARENT, GWL_EXSTYLE, HWND_TOP,
+        SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE,
+        WINDOW_EX_STYLE, WS_EX_TOPMOST, WS_POPUP,
     };
 
     #[test]
@@ -2258,42 +2280,20 @@ mod win32_overlay_tests {
             let _ = ShowWindow(other_app, SW_SHOWNOACTIVATE);
             let fg_before = GetForegroundWindow();
 
-            // 1. 绑定 Owner 并以非置顶 + 无焦点模式显示 overlay
+            // 1. 绑定 Owner 并以非置顶 + 无焦点 + SWP_NOOWNERZORDER 显示 overlay（绝不影响 owner 状态）
             let _ = SetWindowLongPtrW(overlay, GWLP_HWNDPARENT, owner.0 as isize);
             let _ = SetWindowPos(
                 overlay,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
-            let mut prev = GetWindow(owner, GW_HWNDPREV).ok();
-            while let Some(p) = prev {
-                if p.0.is_null() {
-                    prev = None;
-                    break;
-                }
-                if p == overlay {
-                    prev = GetWindow(p, GW_HWNDPREV).ok();
-                } else {
-                    break;
-                }
-            }
-            let insert_after = prev.unwrap_or(HWND_TOP);
-            let _ = SetWindowPos(
-                overlay,
-                insert_after,
+                HWND_TOP,
                 120,
                 120,
                 200,
                 150,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW,
             );
-            let _ = ShowWindow(overlay, SW_SHOWNOACTIVATE);
 
             assert!(IsWindowVisible(overlay).as_bool(), "overlay 应该可见");
+            assert!(IsWindowVisible(owner).as_bool(), "owner 仍应保持可见，绝不被隐藏或最小化");
             assert_ne!(
                 GetForegroundWindow(),
                 overlay,

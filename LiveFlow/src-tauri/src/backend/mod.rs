@@ -922,6 +922,7 @@ async fn api_setup_install(
     let mgr = Arc::clone(&ctx.installer);
     let dl_http = ctx.stream_http();
     let apply_rec = req.apply_recommended_engine;
+    let pack_id = req.pack_id.clone();
 
     tokio::spawn(async move {
         let ctx_emit = Arc::clone(&ctx_bg);
@@ -953,7 +954,11 @@ async fn api_setup_install(
                 let mut cfg = ctx_bg.store.get_config();
                 cfg.mpv_path = mpv_str;
                 cfg.setup_completed = true;
-                if apply_rec {
+                if pack_id == "no_vs" {
+                    // 用户明确选择「不安装补帧（纯净聚合直播版）」时，默认切为原画直出，不强开补帧或 VSR
+                    cfg.engine.engine = "none".to_string();
+                    cfg.engine.gpu_backend = "auto".to_string();
+                } else if apply_rec {
                     if let Some(ref doc) = doc_opt {
                         cfg.engine.engine = doc.recommended_engine.clone();
                         cfg.engine.gpu_backend = "auto".to_string();
