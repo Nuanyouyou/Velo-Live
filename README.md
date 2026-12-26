@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/hero-banner.png" alt="流帧直播 · Velo Live" width="100%" />
+  <img src="https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@de07d50/docs/screenshots/hero-banner.png" alt="流帧直播 · Velo Live" width="100%" />
 </p>
 
 <p align="center">
