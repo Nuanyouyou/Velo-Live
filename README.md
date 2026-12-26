@@ -39,7 +39,7 @@
 
 ### ☀️ 1. Windows PC · 直播广场（温润亚麻浅色）
 
-![Windows PC 直播广场浅色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-discover-light.jpg)
+![Windows PC 直播广场浅色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@859cda4/docs/screenshots/pc-discover-light.jpg)
 
 - 🧭 **可折叠暖调左侧导航栏**：一键切换「直播广场」「我的关注」「正在播放」，支持虎牙、斗鱼、B站快捷直达；底部集成「偏好设置」与浅/深外观滑块切换。
 - 🔎 **顶部跨平台胶囊搜索**：支持输入主播名称、房间号或直接粘贴三平台直播间链接秒进，一眼查看开播状态并直达直播间。
@@ -50,7 +50,7 @@
 
 ### 🌙 2. Windows PC · 直播广场（丝绒暗影院深色）
 
-![Windows PC 直播广场深色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-discover-dark.jpg)
+![Windows PC 直播广场深色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@859cda4/docs/screenshots/pc-discover-dark.jpg)
 
 - 🖤 **低眩光暖炭暗黑配色**：针对夜间观赛与长时间看直播专门调校的「丝绒暗影院」深色材质，搭配温润琥珀金高亮，告别生硬刺眼的纯黑高对比。
 - 🎨 **丝滑主题过渡**：支持在左下角、顶栏快捷图标或偏好设置中无缝切换浅色、深色或跟随 Windows 系统自动切换。
@@ -59,7 +59,7 @@
 
 ### 🎥 3. Windows PC · 120fps AI 补帧直播间（实机界面）
 
-![Windows PC 120fps 补帧直播间](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-liveroom.png)
+![Windows PC 120fps 补帧直播间](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@859cda4/docs/screenshots/pc-liveroom.png)
 
 > *注：为避免公开仓库展示第三方实时直播版权画面，下方演示图已将视频流区域替换为柔和影院渐变舞台，外围界面、帧率遥测、播控坞与实时聊天均为实机界面。*
 
@@ -72,7 +72,7 @@
 
 ### ⚙️ 4. Windows PC · 偏好设置与硬件调校
 
-![Windows PC 偏好设置](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-settings.jpg)
+![Windows PC 偏好设置](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@859cda4/docs/screenshots/pc-settings.jpg)
 
 - 🗂️ **清晰分类的左侧设置导航**：涵盖「常规与外观」「账号与高画质」「播放与补帧」「快捷键与硬件」「关于流帧直播」五大板块。
 - 🖼️ **可视化三卡片主题切换**：直观预览并切换「温润亚麻陶瓷」「丝绒暗影院」「跟随系统外观」。
