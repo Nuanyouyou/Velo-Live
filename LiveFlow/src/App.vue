@@ -154,13 +154,30 @@ onBeforeUnmount(() => {
 
     <SetupWizardModal />
 
+    <!-- 直播间模式下停靠在顶部 54px 房头条安全区，绝不被 MPV Win32 原生视频窗口遮挡 -->
     <Transition name="toast-pop">
       <div
         v-if="store.toastMessage"
-        class="fixed bottom-16 right-6 z-50 px-3.5 py-2 rounded-xl bg-[var(--menu-bg)] backdrop-blur-md text-xs font-medium text-[var(--text-primary)] pointer-events-none"
-        style="box-shadow: var(--menu-shadow);"
+        class="fixed z-50 px-3.5 py-2 rounded-xl bg-[var(--menu-bg)] border border-[var(--border-subtle)] backdrop-blur-md text-xs font-medium text-[var(--text-primary)] flex items-center gap-2.5 max-w-[min(560px,calc(100vw-36px))]"
+        :class="
+          store.activePage === 'live' &&
+          !store.isFullscreen &&
+          !store.isMiniMode &&
+          !store.isWindowFullscreen
+            ? 'top-[62px] left-1/2 -translate-x-1/2'
+            : 'bottom-8 right-6'
+        "
+        :style="{ boxShadow: 'var(--menu-shadow)' }"
       >
-        {{ store.toastMessage }}
+        <span class="truncate">{{ store.toastMessage }}</span>
+        <button
+          v-if="store.toastAction"
+          type="button"
+          class="shrink-0 px-2.5 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[11px] font-semibold transition-colors cursor-pointer"
+          @click="store.toastAction.onClick()"
+        >
+          {{ store.toastAction.label }}
+        </button>
       </div>
     </Transition>
   </div>

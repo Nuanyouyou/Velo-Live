@@ -93,13 +93,33 @@ function onSearchInput() {
   }
 }
 
+function isDirectRoomInput(val: string): boolean {
+  const low = val.toLowerCase();
+  if (
+    low.includes("huya.com") ||
+    low.includes("douyu.com") ||
+    low.includes("bilibili.com") ||
+    low.includes("b23.tv") ||
+    low.startsWith("http://") ||
+    low.startsWith("https://")
+  ) {
+    return true;
+  }
+  return /^\d{1,12}$/.test(val);
+}
+
 function handleQuickOpen() {
   const val = roomInput.value.trim();
   if (!val) return;
-  const plat = detectPlatformFromInput(val, searchPlatform.value);
-  searchPlatform.value = plat;
-  store.openRoom(val, undefined, plat);
-  roomInput.value = "";
+  if (isDirectRoomInput(val)) {
+    const plat = detectPlatformFromInput(val, searchPlatform.value);
+    searchPlatform.value = plat;
+    store.closeSearchPanel();
+    store.openRoom(val, undefined, plat);
+    roomInput.value = "";
+  } else {
+    store.runStreamerSearch(val, searchPlatform.value);
+  }
 }
 
 function toggleSettingsPage() {
@@ -267,7 +287,7 @@ async function closeWin() {
       <input
         v-model="roomInput"
         type="text"
-        placeholder="输入房间号或粘贴直播间链接…"
+        placeholder="搜主播名、房间号或粘贴直播间链接…"
         class="flex-1 min-w-0 bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         @input="onSearchInput"
       />
@@ -275,7 +295,7 @@ async function closeWin() {
       <button
         v-if="roomInput.trim()"
         type="submit"
-        title="回车打开直播间"
+        title="回车搜索主播或直达房间"
         class="p-1 rounded-full text-[var(--accent-text)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer shrink-0"
       >
         <CornerDownLeft class="w-3.5 h-3.5" />

@@ -597,4 +597,80 @@ object BilibiliRepository {
             )
         }
     }
+
+    private fun stripHtmlTags(raw: String): String =
+        raw.replace(Regex("<[^>]+>"), "").trim()
+
+    suspend fun searchRooms(keyword: String, userCookie: String = ""): List<SearchRoomResult> = withContext(Dispatchers.IO) {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return@withContext emptyList()
+        ensureBuvid()
+        val cookie = mergeCookie(userCookie)
+        val byId = LinkedHashMap<String, SearchRoomResult>()
+
+        fun queryType(searchType: String, pageSize: String) {
+            runCatching {
+                val qs = signWbiQuery(
+                    listOf(
+                        "keyword" to kw,
+                        "page" to "1",
+                        "page_size" to pageSize,
+                        "search_type" to searchType,
+                    ),
+                    cachedMixinKey,
+                )
+                val req = Request.Builder()
+                    .url("https://api.bilibili.com/x/web-interface/wbi/search/type?$qs")
+                    .header("User-Agent", HttpHelper.DESKTOP_UA)
+                    .header("Referer", "https://search.bilibili.com/")
+                    .header("Origin", "https://search.bilibili.com")
+                    .header("Cookie", cookie)
+                    .build()
+                val body = HttpHelper.client.newCall(req).execute().use { it.body?.string().orEmpty() }
+                val arr = JSONObject(body).optJSONObject("data")?.optJSONArray("result") ?: return
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val rid = item.optLong("roomid", 0L).takeIf { it > 0L }?.toString()
+                        ?: item.optString("roomid").trim()
+                    if (rid.isEmpty() || rid == "0") continue
+                    val streamer = stripHtmlTags(item.optString("uname")).ifEmpty { "B站主播" }
+                    val title = stripHtmlTags(item.optString("title"))
+                    val avatar = HttpHelper.fixUrl(item.optString("uface"))
+                    val cover = HttpHelper.fixUrl(item.optString("cover").ifBlank { item.optString("user_cover") })
+                    val cat = stripHtmlTags(item.optString("cate_name"))
+                    val isLive = item.optInt("live_status", 0) == 1 || item.optBoolean("is_live", false)
+                    val viewers = item.optLong("online", 0L)
+                    val existing = byId[rid]
+                    if (existing != null) {
+                        byId[rid] = existing.copy(
+                            avatar = existing.avatar.ifBlank { avatar },
+                            cover = existing.cover.ifBlank { cover },
+                            title = existing.title.ifBlank { title },
+                            isLive = existing.isLive || isLive,
+                            viewerCount = maxOf(existing.viewerCount, viewers),
+                        )
+                    } else {
+                        byId[rid] = SearchRoomResult(
+                            platform = Platform.BILIBILI,
+                            roomId = rid,
+                            streamer = streamer,
+                            title = title.ifBlank { if (isLive) "$cat 直播中" else "暂未开播" },
+                            avatar = avatar,
+                            cover = cover,
+                            category = cat,
+                            isLive = isLive,
+                            viewerCount = viewers,
+                        )
+                    }
+                }
+            }
+        }
+
+        queryType("live_room", "20")
+        queryType("live_user", "16")
+
+        byId.values
+            .sortedWith(compareByDescending<SearchRoomResult> { it.isLive }.thenByDescending { it.viewerCount })
+            .take(20)
+    }
 }

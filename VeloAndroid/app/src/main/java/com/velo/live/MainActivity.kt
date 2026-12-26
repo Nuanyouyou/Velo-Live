@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
                         when (tab) {
                             0 -> DiscoverScreen(
                                 defaultPlatform = Platform.fromId(settings.defaultPlatform),
+                                settings = settings,
                                 favorites = favorites,
                                 onToggleTheme = { toggleLightDark() },
                                 onOpenRoom = { plat, roomId ->

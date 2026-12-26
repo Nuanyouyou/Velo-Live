@@ -1,9 +1,11 @@
 export const APP_META = {
   name: "流帧直播 · Velo Live",
-  version: "2.3.1",
+  version: "2.3.2",
   build: "2026.12.26",
   channel: "Stable · Windows x64",
   arch: "Tauri v2 · Pure Rust · Vue 3",
+  githubRepo: "https://github.com/Nuanyouyou/Velo-Live",
+  githubIssues: "https://github.com/Nuanyouyou/Velo-Live/issues",
 } as const;
 
 export type EngineType = "drba" | "drba_lite" | "rife" | "mvt" | "svp" | "vsr" | "none";
@@ -96,6 +98,7 @@ export interface AppConfig {
   auto_refresh_favorites: boolean;
   bilibili_cookie: string;
   douyu_cookie: string;
+  record_dir?: string;
   setup_completed?: boolean;
   danmaku: DanmakuConfig;
   visual: VisualConfig;
@@ -350,6 +353,18 @@ export interface DiscoverRoom {
   viewer_count: number;
   tag: string;
   bluray_rate: string;
+}
+
+export interface SearchRoomResult {
+  platform: PlatformType;
+  room_id: string;
+  streamer: string;
+  title: string;
+  avatar: string;
+  cover: string;
+  category: string;
+  is_live: boolean;
+  viewer_count: number;
 }
 
 export interface DiscoverPage {

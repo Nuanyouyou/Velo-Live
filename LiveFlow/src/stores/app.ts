@@ -21,6 +21,7 @@ import {
   type PlatformType,
   type PlayerTelemetry,
   type RoomInfo,
+  type SearchRoomResult,
 } from "../types";
 
 export const useAppStore = defineStore("app", () => {
@@ -48,6 +49,13 @@ export const useAppStore = defineStore("app", () => {
   const statsMonitorVisible = ref(false);
   const setupWizardOpen = ref(false);
   const setupProgress = ref<InstallProgress | null>(null);
+  const searchPanelOpen = ref(false);
+  const searchKeyword = ref("");
+  const searchScope = ref<"all" | PlatformType>("all");
+  const searchResults = ref<SearchRoomResult[]>([]);
+  const searchLoading = ref(false);
+  const searchError = ref("");
+  let searchSeq = 0;
 
   const PAGE_ORDER: Record<NavPage, number> = { home: 0, live: 1, settings: 2 };
 
@@ -71,6 +79,7 @@ export const useAppStore = defineStore("app", () => {
   }
 
   function navigateToDiscover(plat?: PlatformType) {
+    searchPanelOpen.value = false;
     if (plat) {
       discoverPlatform.value = plat;
     }
@@ -79,8 +88,38 @@ export const useAppStore = defineStore("app", () => {
   }
 
   function navigateToFavorites() {
+    searchPanelOpen.value = false;
     homeTab.value = "favorites";
     setActivePage("home");
+  }
+
+  async function runStreamerSearch(keyword: string, scope: "all" | PlatformType = "all") {
+    const q = keyword.trim();
+    if (!q) return;
+    const ticket = ++searchSeq;
+    searchKeyword.value = q;
+    searchScope.value = scope;
+    searchPanelOpen.value = true;
+    searchLoading.value = true;
+    searchError.value = "";
+    setActivePage("home");
+    try {
+      const res = await api.searchRooms(q, scope);
+      if (ticket !== searchSeq) return;
+      searchResults.value = res.results || [];
+    } catch (err) {
+      if (ticket !== searchSeq) return;
+      searchResults.value = [];
+      searchError.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      if (ticket === searchSeq) {
+        searchLoading.value = false;
+      }
+    }
+  }
+
+  function closeSearchPanel() {
+    searchPanelOpen.value = false;
   }
 
   const config = ref<AppConfig>({
@@ -97,6 +136,7 @@ export const useAppStore = defineStore("app", () => {
     auto_refresh_favorites: true,
     bilibili_cookie: "",
     douyu_cookie: "",
+    record_dir: "",
     danmaku: {
       enabled: true,
       font_size: 34,
@@ -145,6 +185,7 @@ export const useAppStore = defineStore("app", () => {
   const recordingPath = ref("");
   const chatMessages = ref<ChatMessage[]>([]);
   const toastMessage = ref<string>("");
+  const toastAction = ref<{ label: string; onClick: () => void } | null>(null);
   let toastTimer: number | null = null;
 
   const telemetry = ref<PlayerTelemetry>({
@@ -220,11 +261,17 @@ export const useAppStore = defineStore("app", () => {
     return filtered.length ? filtered : PLATFORM_LIST;
   });
 
-  function showToast(msg: string, ms = 2400) {
+  function showToast(
+    msg: string,
+    ms = 2400,
+    action?: { label: string; onClick: () => void } | null
+  ) {
     toastMessage.value = msg;
+    toastAction.value = action ?? null;
     if (toastTimer) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
       toastMessage.value = "";
+      toastAction.value = null;
     }, ms);
   }
 
@@ -752,10 +799,31 @@ export const useAppStore = defineStore("app", () => {
       const res = await api.toggleRecord();
       isRecording.value = Boolean(res.recording);
       recordingPath.value = res.path || "";
+      const fullPath = res.path || "";
+      const fileName = fullPath.split(/[\\/]/).pop() || fullPath;
+      const dirPath = fullPath.replace(/[\\/][^\\/]+$/, "");
       if (res.recording) {
-        showToast(`开始无损录屏：${res.path}`, 3400);
+        showToast(
+          `开始无损录屏 · 保存至 ${dirPath || fileName}`,
+          4000,
+          dirPath
+            ? {
+                label: "打开目录",
+                onClick: () => tauriBridge.openInExplorer(dirPath),
+              }
+            : null
+        );
       } else {
-        showToast(`录屏已保存：${res.path}`, 4200);
+        showToast(
+          `录屏已保存：${fileName}`,
+          5600,
+          fullPath
+            ? {
+                label: "打开所在目录",
+                onClick: () => tauriBridge.openInExplorer(fullPath),
+              }
+            : null
+        );
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : "切换录屏失败", 3200);
@@ -791,6 +859,14 @@ export const useAppStore = defineStore("app", () => {
     statsMonitorVisible,
     setupWizardOpen,
     setupProgress,
+    searchPanelOpen,
+    searchKeyword,
+    searchScope,
+    searchResults,
+    searchLoading,
+    searchError,
+    runStreamerSearch,
+    closeSearchPanel,
     adaptiveEngineOptions,
     enabledDiscoverPlatforms,
     toggleStatsMonitor,
@@ -813,6 +889,7 @@ export const useAppStore = defineStore("app", () => {
     chatMessages,
     telemetry,
     toastMessage,
+    toastAction,
     isFavorited,
     showToast,
     init,

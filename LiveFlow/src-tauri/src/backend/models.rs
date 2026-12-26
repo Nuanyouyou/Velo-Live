@@ -269,6 +269,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub douyu_cookie: String,
     #[serde(default)]
+    pub record_dir: String,
+    #[serde(default)]
     pub setup_completed: bool,
     #[serde(default)]
     pub danmaku: DanmakuConfig,
@@ -294,6 +296,7 @@ impl Default for AppConfig {
             auto_refresh_favorites: true,
             bilibili_cookie: String::new(),
             douyu_cookie: String::new(),
+            record_dir: String::new(),
             setup_completed: false,
             danmaku: DanmakuConfig::default(),
             visual: VisualConfig::default(),
@@ -330,6 +333,7 @@ impl AppConfig {
             self.proxy_mode = default_proxy_mode();
         }
         self.proxy_url = self.proxy_url.trim().to_string();
+        self.record_dir = self.record_dir.trim().to_string();
         self.danmaku.sanitize();
         self.visual.sanitize();
         self.engine.sanitize();
@@ -587,4 +591,17 @@ pub struct DiscoverPage {
     pub page: u32,
     pub total_pages: u32,
     pub rooms: Vec<DiscoverRoom>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SearchRoomResult {
+    pub platform: String,
+    pub room_id: String,
+    pub streamer: String,
+    pub title: String,
+    pub avatar: String,
+    pub cover: String,
+    pub category: String,
+    pub is_live: bool,
+    pub viewer_count: i64,
 }

@@ -24,8 +24,14 @@ static MINI_LOCK_ACTIVE: AtomicBool = AtomicBool::new(false);
 static MINI_ASPECT_BITS: AtomicU64 = AtomicU64::new(0x3FFC_71C7_1C71_C71C); // 16.0 / 9.0
 static DID_SIZE_DURING_LOOP: AtomicBool = AtomicBool::new(false);
 static LAST_SIZE_WPARAM: AtomicUsize = AtomicUsize::new(0);
+static LAST_LIVE_SIZE_MS: AtomicU64 = AtomicU64::new(0);
+static MONO_EPOCH: OnceLock<Instant> = OnceLock::new();
 static ORIG_MAIN_WNDPROC: AtomicIsize = AtomicIsize::new(0);
 static APP_HANDLE_GLOBAL: OnceLock<AppHandle> = OnceLock::new();
+
+fn mono_now_ms() -> u64 {
+    MONO_EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
 
 #[cfg(windows)]
 pub fn install_main_aspect_hook(app: &AppHandle) {
@@ -50,6 +56,7 @@ pub fn install_main_aspect_hook(app: &AppHandle) {
             crate::viewport::set_sizing_active(true);
             DID_SIZE_DURING_LOOP.store(false, Ordering::Relaxed);
             LAST_SIZE_WPARAM.store(0, Ordering::Relaxed);
+            LAST_LIVE_SIZE_MS.store(0, Ordering::Relaxed);
             if let Some(app_ref) = APP_HANDLE_GLOBAL.get() {
                 if let Some(st) = app_ref.try_state::<HudState>() {
                     hide_mini_hud(app_ref, &st);
@@ -59,13 +66,30 @@ pub fn install_main_aspect_hook(app: &AppHandle) {
                 }
             }
         } else if msg == WM_SIZE && crate::viewport::is_sizing_active() {
-            // 彻底根除拖拽缩放卡顿的核心：
-            // 鼠标按住边框拖动期间（125~1000Hz），拦截高频 WM_SIZE 不转发给 tao/wry，
-            // 避免 WebView2 ICoreWebView2Controller::put_Bounds() 在 GPU 满载补帧时同步阻塞主消息循环，
-            // 同时避免跨进程 mpv.exe D3D11 SwapChain ResizeBuffers 反复卡死；
-            // 仅由 Win32 原生以零延迟推进窗口外框，待松手 WM_EXITSIZEMOVE 单次精准落位！
+            // 实时自适应 + 零卡顿平衡：
+            // 拖拽缩放期间按 ~60fps (16ms) 节流转发 WM_SIZE 给 WebView2，保证内容随边框实时流畅适配，
+            // 同时过滤高回报率鼠标（500~1000Hz）的冗余消息风暴；跨进程 MPV 子窗由 viewport 异步节流贴合，
+            // 松手 WM_EXITSIZEMOVE 再补发一次最终精准落位。
             DID_SIZE_DURING_LOOP.store(true, Ordering::Relaxed);
             LAST_SIZE_WPARAM.store(wparam.0, Ordering::Relaxed);
+            let now = mono_now_ms();
+            let prev_ms = LAST_LIVE_SIZE_MS.load(Ordering::Relaxed);
+            if now.saturating_sub(prev_ms) >= 16 {
+                LAST_LIVE_SIZE_MS.store(now, Ordering::Relaxed);
+                let orig = ORIG_MAIN_WNDPROC.load(Ordering::Relaxed);
+                let res = if orig != 0 {
+                    let prev: WNDPROC = Some(std::mem::transmute(orig));
+                    CallWindowProcW(prev, hwnd, msg, wparam, lparam)
+                } else {
+                    DefWindowProcW(hwnd, msg, wparam, lparam)
+                };
+                if IN_MINI_ATOMIC.load(Ordering::Relaxed)
+                    || IN_WINDOW_FS_ATOMIC.load(Ordering::Relaxed)
+                {
+                    crate::viewport::fit_mini_direct_hwnd(hwnd.0 as isize, false);
+                }
+                return res;
+            }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         } else if msg == WM_EXITSIZEMOVE {
             crate::viewport::set_sizing_active(false);
@@ -2187,6 +2211,56 @@ pub async fn minimize_main_app(app: AppHandle) {
             let _ = main.minimize();
         }
     });
+}
+
+#[tauri::command]
+pub async fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("仅支持打开 http/https 外部链接".to_string());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("打开外部链接失败: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_in_explorer(path: String) -> Result<(), String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("路径为空".to_string());
+    }
+    let p = std::path::PathBuf::from(trimmed);
+    #[cfg(windows)]
+    {
+        if p.is_file() {
+            let arg = format!("/select,{}", p.display());
+            std::process::Command::new("explorer")
+                .arg(arg)
+                .spawn()
+                .map_err(|e| format!("打开资源管理器失败: {e}"))?;
+        } else {
+            let target_dir = if p.is_dir() {
+                p
+            } else {
+                let _ = std::fs::create_dir_all(&p);
+                p
+            };
+            std::process::Command::new("explorer")
+                .arg(target_dir)
+                .spawn()
+                .map_err(|e| format!("打开目录失败: {e}"))?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

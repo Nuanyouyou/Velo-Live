@@ -696,6 +696,8 @@ fn build_router(ctx: Arc<EngineContext>) -> Router {
         .route("/api/rooms/:platform/:room_id", get(api_get_room_info))
         .route("/api/discover/categories", get(api_discover_categories))
         .route("/api/discover/rooms", get(api_discover_rooms))
+        .route("/api/search", get(api_search_rooms))
+        .route("/api/recording/default-dir", get(api_recording_default_dir))
         .route("/api/favorites", get(api_list_favorites).post(api_add_favorite))
         .route(
             "/api/favorites/:platform/:room_id",
@@ -1342,13 +1344,112 @@ async fn api_player_stop(State(ctx): State<Arc<EngineContext>>) -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
-fn build_recording_file_path(platform: &str, streamer: &str, room_id: &str) -> Result<PathBuf, String> {
+fn default_recording_dir() -> PathBuf {
     let (default_engine_dir, _) = hardware::suggest_default_install_dir();
-    let rec_dir = PathBuf::from(&default_engine_dir)
+    PathBuf::from(&default_engine_dir)
         .ancestors()
         .last()
         .map(|root| root.join("VeloRecordings"))
-        .unwrap_or_else(|| PathBuf::from(r"D:\VeloRecordings"));
+        .unwrap_or_else(|| PathBuf::from(r"D:\VeloRecordings"))
+}
+
+fn resolve_recording_dir(configured: &str) -> PathBuf {
+    let trimmed = configured.trim();
+    if !trimmed.is_empty() {
+        PathBuf::from(trimmed)
+    } else {
+        default_recording_dir()
+    }
+}
+
+async fn api_recording_default_dir(State(ctx): State<Arc<EngineContext>>) -> Json<Value> {
+    let cfg = ctx.store.get_config();
+    let default_dir = default_recording_dir();
+    let effective_dir = resolve_recording_dir(&cfg.record_dir);
+    Json(json!({
+        "default_dir": default_dir.display().to_string(),
+        "effective_dir": effective_dir.display().to_string(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default = "default_search_platform")]
+    platform: String,
+}
+
+fn default_search_platform() -> String {
+    "all".to_string()
+}
+
+async fn api_search_rooms(
+    State(ctx): State<Arc<EngineContext>>,
+    Query(q): Query<SearchQuery>,
+) -> Response {
+    let kw = q.q.trim().to_string();
+    if kw.is_empty() {
+        return Json(json!({ "keyword": "", "platform": q.platform, "results": [] }))
+            .into_response();
+    }
+    let http = ctx.http();
+    let bili_cookie = ctx.store.get_config().bilibili_cookie;
+    let plat = q.platform.trim().to_lowercase();
+
+    let mut results: Vec<models::SearchRoomResult> = match plat.as_str() {
+        "huya" => huya::search_rooms(&http, &kw).await.unwrap_or_default(),
+        "douyu" => douyu::search_rooms(&http, &kw).await.unwrap_or_default(),
+        "bilibili" => bilibili::search_rooms(&http, &kw, &bili_cookie)
+            .await
+            .unwrap_or_default(),
+        _ => {
+            let (h, d, b) = tokio::join!(
+                huya::search_rooms(&http, &kw),
+                douyu::search_rooms(&http, &kw),
+                bilibili::search_rooms(&http, &kw, &bili_cookie),
+            );
+            let mut merged = Vec::new();
+            if let Ok(mut v) = h {
+                merged.append(&mut v);
+            }
+            if let Ok(mut v) = d {
+                merged.append(&mut v);
+            }
+            if let Ok(mut v) = b {
+                merged.append(&mut v);
+            }
+            merged
+        }
+    };
+
+    // 在播优先 + 按热度排序，同时优先把主播名精确/前缀包含关键词的结果排在最前
+    let kw_low = kw.to_lowercase();
+    results.sort_by(|a, b| {
+        let a_exact = a.streamer.to_lowercase().contains(&kw_low);
+        let b_exact = b.streamer.to_lowercase().contains(&kw_low);
+        b.is_live
+            .cmp(&a.is_live)
+            .then_with(|| b_exact.cmp(&a_exact))
+            .then_with(|| b.viewer_count.cmp(&a.viewer_count))
+    });
+    results.truncate(36);
+
+    Json(json!({
+        "keyword": kw,
+        "platform": plat,
+        "results": results,
+    }))
+    .into_response()
+}
+
+fn build_recording_file_path(
+    configured_dir: &str,
+    platform: &str,
+    streamer: &str,
+    room_id: &str,
+) -> Result<PathBuf, String> {
+    let rec_dir = resolve_recording_dir(configured_dir);
     std::fs::create_dir_all(&rec_dir)
         .map_err(|e| format!("创建录屏目录 {} 失败: {e}", rec_dir.display()))?;
 
@@ -1399,9 +1500,18 @@ async fn api_player_toggle_record(State(ctx): State<Arc<EngineContext>>) -> Resp
     };
 
     if let Some(prev_path) = active_path {
-        let ok = tokio::task::spawn_blocking(move || ipc.set_property("stream-record", json!("")))
-            .await
-            .unwrap_or(false);
+        let fname = PathBuf::from(&prev_path)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&prev_path)
+            .to_string();
+        let ok = tokio::task::spawn_blocking(move || {
+            let res = ipc.set_property("stream-record", json!(""));
+            let _ = ipc.show_osd_text(&format!("录屏已保存：{fname}"), 3200);
+            res
+        })
+        .await
+        .unwrap_or(false);
         if let Ok(mut s) = ctx.session.lock() {
             s.recording_path = None;
         }
@@ -1417,14 +1527,25 @@ async fn api_player_toggle_record(State(ctx): State<Arc<EngineContext>>) -> Resp
         .into_response();
     }
 
-    let rec_path = match build_recording_file_path(&platform, &streamer, &room_id) {
+    let configured_dir = ctx.store.get_config().record_dir;
+    let rec_path = match build_recording_file_path(&configured_dir, &platform, &streamer, &room_id)
+    {
         Ok(p) => p,
         Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, e),
     };
     let path_str = rec_path.display().to_string();
+    let fname = rec_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&path_str)
+        .to_string();
     let path_for_mpv = path_str.clone();
     let ok = tokio::task::spawn_blocking(move || {
-        ipc.set_property("stream-record", json!(path_for_mpv))
+        let res = ipc.set_property("stream-record", json!(path_for_mpv));
+        if res {
+            let _ = ipc.show_osd_text(&format!("● 正在无损录屏：{fname}"), 2800);
+        }
+        res
     })
     .await
     .unwrap_or(false);
@@ -1880,5 +2001,30 @@ mod multi_platform_tests {
             bl_resp.status(),
             bl_chunk.len()
         );
+    }
+
+    #[tokio::test]
+    async fn live_verify_three_platform_search() {
+        let http = huya::build_http_client();
+        let (h, d, b) = tokio::join!(
+            huya::search_rooms(&http, "楚河"),
+            douyu::search_rooms(&http, "玩机器"),
+            bilibili::search_rooms(&http, "英雄联盟", ""),
+        );
+        let h_list = h.expect("huya search should succeed");
+        let d_list = d.expect("douyu search should succeed");
+        let b_list = b.expect("bilibili search should succeed");
+        println!(
+            "SEARCH VERIFIED! huya={} (top={:?}) douyu={} (top={:?}) bilibili={} (top={:?})",
+            h_list.len(),
+            h_list.first().map(|r| (&r.room_id, &r.streamer, r.is_live)),
+            d_list.len(),
+            d_list.first().map(|r| (&r.room_id, &r.streamer, r.is_live)),
+            b_list.len(),
+            b_list.first().map(|r| (&r.room_id, &r.streamer, r.is_live)),
+        );
+        assert!(!h_list.is_empty(), "huya search should return results");
+        assert!(!d_list.is_empty(), "douyu search should return results");
+        assert!(!b_list.is_empty(), "bilibili search should return results");
     }
 }

@@ -22,7 +22,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use super::models::{
     CategoryGroup, CategoryItem, DiscoverPage, DiscoverRoom, QualityOption, RoomInfo,
-    StreamLineGroup,
+    SearchRoomResult, StreamLineGroup,
 };
 use super::tars;
 
@@ -1048,6 +1048,140 @@ pub async fn fetch_categories(client: &Client, force: bool) -> Vec<CategoryGroup
         *guard = Some((Instant::now(), groups.clone()));
     }
     groups
+}
+
+/// 按主播名/关键词搜索虎牙直播间（合并主播列表与在播房间，优先展示正在直播）
+pub async fn search_rooms(client: &Client, keyword: &str) -> Result<Vec<SearchRoomResult>, String> {
+    let kw = keyword.trim();
+    if kw.is_empty() {
+        return Ok(Vec::new());
+    }
+    let url = format!(
+        "https://search.cdn.huya.com/?m=Search&do=getSearchContent&q={}&uid=0&v=4&typ=-5&livestate=0&rows=20&start=0",
+        urlencoding::encode(kw)
+    );
+    let resp = client
+        .get(&url)
+        .header("Referer", "https://www.huya.com/")
+        .send()
+        .await
+        .map_err(|e| format!("虎牙搜索请求失败: {e}"))?;
+    let json: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("解析虎牙搜索结果失败: {e}"))?;
+
+    let mut by_id: HashMap<String, SearchRoomResult> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+
+    if let Some(docs) = json.pointer("/response/3/docs").and_then(|v| v.as_array()) {
+        for d in docs {
+            let rid = value_as_str(d.get("room_id"));
+            if rid.is_empty() || rid == "0" {
+                continue;
+            }
+            let streamer = value_as_str(d.get("game_nick"));
+            let title = value_as_str(d.get("game_roomName"))
+                .if_empty_or(|| value_as_str(d.get("game_introduction")));
+            let avatar = fix_url(&value_as_str(d.get("game_avatarUrl180"))
+                .if_empty_or(|| value_as_str(d.get("game_avatarUrl52"))));
+            let cover = fix_url(&value_as_str(d.get("game_screenshot")));
+            let category = value_as_str(d.get("game_name"));
+            let viewers = value_as_i64(d.get("game_total_count"))
+                .max(value_as_i64(d.get("game_activityCount")));
+            if !by_id.contains_key(&rid) {
+                order.push(rid.clone());
+            }
+            by_id.insert(
+                rid.clone(),
+                SearchRoomResult {
+                    platform: "huya".to_string(),
+                    room_id: rid,
+                    streamer: if streamer.is_empty() { "虎牙主播".to_string() } else { streamer },
+                    title,
+                    avatar,
+                    cover,
+                    category,
+                    is_live: true,
+                    viewer_count: viewers,
+                },
+            );
+        }
+    }
+
+    if let Some(docs) = json.pointer("/response/1/docs").and_then(|v| v.as_array()) {
+        for d in docs {
+            let rid = value_as_str(d.get("room_id"));
+            if rid.is_empty() || rid == "0" {
+                continue;
+            }
+            let is_live = d
+                .get("gameLiveOn")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let streamer = value_as_str(d.get("game_nick"));
+            let title = value_as_str(d.get("live_intro"))
+                .if_empty_or(|| value_as_str(d.get("recommended_text")));
+            let avatar = fix_url(&value_as_str(d.get("game_avatarUrl180"))
+                .if_empty_or(|| value_as_str(d.get("game_avatarUrl52"))));
+            let category = value_as_str(d.get("game_name"))
+                .if_empty_or(|| value_as_str(d.get("rec_game_name")));
+            let viewers = value_as_i64(d.get("game_activityCount"));
+
+            if let Some(existing) = by_id.get_mut(&rid) {
+                if existing.avatar.is_empty() {
+                    existing.avatar = avatar;
+                }
+                if existing.title.is_empty() {
+                    existing.title = title;
+                }
+                existing.is_live = existing.is_live || is_live;
+                existing.viewer_count = existing.viewer_count.max(viewers);
+            } else {
+                order.push(rid.clone());
+                by_id.insert(
+                    rid.clone(),
+                    SearchRoomResult {
+                        platform: "huya".to_string(),
+                        room_id: rid,
+                        streamer: if streamer.is_empty() { "虎牙主播".to_string() } else { streamer },
+                        title,
+                        avatar,
+                        cover: String::new(),
+                        category,
+                        is_live,
+                        viewer_count: viewers,
+                    },
+                );
+            }
+        }
+    }
+
+    let mut results: Vec<SearchRoomResult> = order
+        .into_iter()
+        .filter_map(|id| by_id.remove(&id))
+        .collect();
+    results.sort_by(|a, b| {
+        b.is_live
+            .cmp(&a.is_live)
+            .then_with(|| b.viewer_count.cmp(&a.viewer_count))
+    });
+    results.truncate(24);
+    Ok(results)
+}
+
+trait StrEmptyExt {
+    fn if_empty_or<F: FnOnce() -> String>(self, f: F) -> String;
+}
+
+impl StrEmptyExt for String {
+    fn if_empty_or<F: FnOnce() -> String>(self, f: F) -> String {
+        if self.trim().is_empty() {
+            f()
+        } else {
+            self
+        }
+    }
 }
 
 pub async fn fetch_discover_rooms(

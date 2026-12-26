@@ -15,6 +15,7 @@ import type {
   PlatformType,
   ReleaseManifest,
   RoomInfo,
+  SearchRoomResult,
   SetupScanResponse,
   StreamLineGroup,
   VisualConfig,
@@ -136,6 +137,12 @@ export const api = {
     request<DiscoverPage>(
       `/api/discover/rooms?platform=${encodeURIComponent(platform)}&category_id=${encodeURIComponent(categoryId)}&page=${encodeURIComponent(page)}&force=${force}`
     ),
+  searchRooms: (q: string, platform: PlatformType | "all" = "all") =>
+    request<{ keyword: string; platform: string; results: SearchRoomResult[] }>(
+      `/api/search?q=${encodeURIComponent(q)}&platform=${encodeURIComponent(platform)}`
+    ),
+  getRecordingDefaultDir: () =>
+    request<{ default_dir: string; effective_dir: string }>("/api/recording/default-dir"),
   getRoomInfo: (roomId: string, qualities = false, platform: PlatformType = "huya") =>
     request<RoomInfo>(
       `/api/rooms/${encodeURIComponent(platform)}/${encodeURIComponent(roomId)}?qualities=${qualities}`
@@ -389,6 +396,17 @@ export const tauriBridge = {
   minimizeMainApp: async (): Promise<void> => {
     if (!isTauriRuntime()) return;
     await invoke("minimize_main_app");
+  },
+  openExternalUrl: async (url: string): Promise<void> => {
+    if (isTauriRuntime()) {
+      await invoke("open_external_url", { url });
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  },
+  openInExplorer: async (path: string): Promise<void> => {
+    if (!isTauriRuntime()) return;
+    await invoke("open_in_explorer", { path });
   },
   closeApp: async (): Promise<void> => {
     if (!isTauriRuntime()) return;

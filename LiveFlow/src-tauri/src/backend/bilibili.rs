@@ -25,7 +25,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use super::models::{
     CategoryGroup, CategoryItem, DiscoverPage, DiscoverRoom, QualityOption, RoomInfo,
-    StreamLineGroup,
+    SearchRoomResult, StreamLineGroup,
 };
 
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -928,6 +928,170 @@ pub async fn fetch_discover_rooms(
     }
 
     Ok(result)
+}
+
+fn strip_html_tags(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut in_tag = false;
+    for ch in s.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.trim().to_string()
+}
+
+/// 按主播名/关键词搜索 B站直播间（WBI 签名并发合并 live_room 与 live_user）
+pub async fn search_rooms(
+    client: &Client,
+    keyword: &str,
+    user_cookie: &str,
+) -> Result<Vec<SearchRoomResult>, String> {
+    let kw = keyword.trim();
+    if kw.is_empty() {
+        return Ok(Vec::new());
+    }
+    let auth = ensure_wbi_auth(client).await;
+    let cookie = merge_cookie(&auth, user_cookie);
+
+    let qs_room = sign_wbi_query(
+        &[
+            ("keyword", kw.to_string()),
+            ("page", "1".to_string()),
+            ("page_size", "20".to_string()),
+            ("search_type", "live_room".to_string()),
+        ],
+        &auth.mixin_key,
+    );
+    let qs_user = sign_wbi_query(
+        &[
+            ("keyword", kw.to_string()),
+            ("page", "1".to_string()),
+            ("page_size", "16".to_string()),
+            ("search_type", "live_user".to_string()),
+        ],
+        &auth.mixin_key,
+    );
+
+    let url_room = format!("https://api.bilibili.com/x/web-interface/wbi/search/type?{qs_room}");
+    let url_user = format!("https://api.bilibili.com/x/web-interface/wbi/search/type?{qs_user}");
+
+    let (res_room, res_user) = tokio::join!(
+        client
+            .get(&url_room)
+            .header("Referer", "https://search.bilibili.com/")
+            .header("Origin", "https://search.bilibili.com")
+            .header("Cookie", &cookie)
+            .send(),
+        client
+            .get(&url_user)
+            .header("Referer", "https://search.bilibili.com/")
+            .header("Origin", "https://search.bilibili.com")
+            .header("Cookie", &cookie)
+            .send(),
+    );
+
+    let mut by_id: HashMap<String, SearchRoomResult> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+
+    if let Ok(resp) = res_room {
+        if let Ok(json) = resp.json::<Value>().await {
+            if let Some(arr) = json.pointer("/data/result").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let rid = value_as_str(item.get("roomid"));
+                    if rid.is_empty() || rid == "0" {
+                        continue;
+                    }
+                    let streamer = strip_html_tags(&value_as_str(item.get("uname")));
+                    let title = strip_html_tags(&value_as_str(item.get("title")));
+                    let avatar = fix_url(&value_as_str(item.get("uface")));
+                    let cover = fix_url(&value_as_str(item.get("cover")));
+                    let cover = if cover.is_empty() {
+                        fix_url(&value_as_str(item.get("user_cover")))
+                    } else {
+                        cover
+                    };
+                    let category = strip_html_tags(&value_as_str(item.get("cate_name")));
+                    let is_live = value_as_i64(item.get("live_status")) == 1;
+                    let viewers = value_as_i64(item.get("online"));
+                    if !by_id.contains_key(&rid) {
+                        order.push(rid.clone());
+                    }
+                    by_id.insert(
+                        rid.clone(),
+                        SearchRoomResult {
+                            platform: "bilibili".to_string(),
+                            room_id: rid,
+                            streamer: if streamer.is_empty() { "B站主播".to_string() } else { streamer },
+                            title,
+                            avatar,
+                            cover,
+                            category,
+                            is_live,
+                            viewer_count: viewers,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    if let Ok(resp) = res_user {
+        if let Ok(json) = resp.json::<Value>().await {
+            if let Some(arr) = json.pointer("/data/result").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let rid = value_as_str(item.get("roomid"));
+                    if rid.is_empty() || rid == "0" {
+                        continue;
+                    }
+                    let streamer = strip_html_tags(&value_as_str(item.get("uname")));
+                    let avatar = fix_url(&value_as_str(item.get("uface")));
+                    let category = strip_html_tags(&value_as_str(item.get("cate_name")));
+                    let is_live = value_as_i64(item.get("live_status")) == 1
+                        || item.get("is_live").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let viewers = value_as_i64(item.get("online"));
+
+                    if let Some(existing) = by_id.get_mut(&rid) {
+                        if existing.avatar.is_empty() {
+                            existing.avatar = avatar;
+                        }
+                        existing.is_live = existing.is_live || is_live;
+                    } else {
+                        order.push(rid.clone());
+                        by_id.insert(
+                            rid.clone(),
+                            SearchRoomResult {
+                                platform: "bilibili".to_string(),
+                                room_id: rid,
+                                streamer: if streamer.is_empty() { "B站主播".to_string() } else { streamer },
+                                title: if is_live { format!("{category} 直播中") } else { "暂未开播".to_string() },
+                                avatar,
+                                cover: String::new(),
+                                category,
+                                is_live,
+                                viewer_count: viewers,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    let mut results: Vec<SearchRoomResult> = order
+        .into_iter()
+        .filter_map(|id| by_id.remove(&id))
+        .collect();
+    results.sort_by(|a, b| {
+        b.is_live
+            .cmp(&a.is_live)
+            .then_with(|| b.viewer_count.cmp(&a.viewer_count))
+    });
+    results.truncate(24);
+    Ok(results)
 }
 
 // ---------- 纯 Rust B站 WebSocket 实时弹幕循环 ----------

@@ -58,8 +58,10 @@ import com.velo.live.data.model.CategoryItem
 import com.velo.live.data.model.DiscoverRoom
 import com.velo.live.data.model.FavoriteRoom
 import com.velo.live.data.model.Platform
+import com.velo.live.data.model.SearchRoomResult
 import com.velo.live.data.platform.HttpHelper
 import com.velo.live.data.platform.LiveRepository
+import com.velo.live.data.storage.AppSettings
 import com.velo.live.ui.components.AnimatedHeartButton
 import com.velo.live.ui.components.PlatformBadgeIcon
 import com.velo.live.ui.components.StatusDot
@@ -74,6 +76,7 @@ import kotlin.math.abs
 @Composable
 fun DiscoverScreen(
     defaultPlatform: Platform,
+    settings: AppSettings,
     favorites: List<FavoriteRoom>,
     onToggleTheme: () -> Unit,
     onOpenRoom: (Platform, String) -> Unit,
@@ -107,7 +110,11 @@ fun DiscoverScreen(
 
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var searchPlatform by remember { mutableStateOf(selectedPlatform) }
+    var searchPlatform by remember { mutableStateOf<Platform?>(null) } // null = 全平台三端同搜
+    var searchResults by remember { mutableStateOf<List<SearchRoomResult>>(emptyList()) }
+    var searchLoading by remember { mutableStateOf(false) }
+    var searchPerformed by remember { mutableStateOf(false) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
 
     val favKeys = remember(favorites) { favorites.map { "${it.platform.id}:${it.roomId}" }.toSet() }
 
@@ -186,7 +193,6 @@ fun DiscoverScreen(
     }
 
     LaunchedEffect(selectedPlatform) {
-        searchPlatform = selectedPlatform
         val defaultCat = if (selectedPlatform == Platform.BILIBILI) "0:0" else "0"
         val cachedCats = categoriesCache[selectedPlatform]
         categories = cachedCats ?: listOf(CategoryItem(defaultCat, "全部热门", "热门"))
@@ -222,12 +228,39 @@ fun DiscoverScreen(
         launchLoadRooms(selectedPlatform, initialCatId, 1, append = false, isCatSwitch = false)
     }
 
+    fun isDirectRoomInput(q: String): Boolean {
+        val low = q.lowercase()
+        if (low.contains("huya.com") || low.contains("douyu.com") || low.contains("bilibili.com") || low.contains("b23.tv") || low.startsWith("http://") || low.startsWith("https://")) {
+            return true
+        }
+        return q.matches(Regex("^\\d{1,12}$"))
+    }
+
+    fun executeStreamerSearch(queryText: String, targetPlat: Platform?) {
+        val q = queryText.trim()
+        if (q.isEmpty()) return
+        searchJob?.cancel()
+        searchLoading = true
+        searchPerformed = true
+        searchJob = scope.launch {
+            val res = runCatching {
+                LiveRepository.searchRooms(targetPlat, q, settings)
+            }.getOrDefault(emptyList())
+            searchResults = res
+            searchLoading = false
+        }
+    }
+
     fun submitSearch() {
         val q = searchQuery.trim()
         if (q.isBlank()) return
-        val detected = Platform.detectFromInput(q, searchPlatform)
-        searchOpen = false
-        onOpenRoom(detected, q)
+        if (isDirectRoomInput(q)) {
+            val detected = Platform.detectFromInput(q, searchPlatform ?: selectedPlatform)
+            searchOpen = false
+            onOpenRoom(detected, q)
+        } else {
+            executeStreamerSearch(q, searchPlatform)
+        }
     }
 
     val hero = spotlightRoom ?: rooms.firstOrNull()
@@ -604,7 +637,13 @@ fun DiscoverScreen(
                             Icon(Icons.Rounded.Search, null, tint = c.accent, modifier = Modifier.size(19.dp))
                             BasicTextField(
                                 value = searchQuery,
-                                onValueChange = { searchQuery = it },
+                                onValueChange = {
+                                    searchQuery = it
+                                    if (it.isBlank()) {
+                                        searchResults = emptyList()
+                                        searchPerformed = false
+                                    }
+                                },
                                 singleLine = true,
                                 textStyle = TextStyle(color = c.textPrimary, fontSize = 14.sp),
                                 cursorBrush = SolidColor(c.accent),
@@ -613,7 +652,7 @@ fun DiscoverScreen(
                                 decorationBox = { inner ->
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (searchQuery.isEmpty()) {
-                                            Text("输入房间号或粘贴三平台直播间链接…", color = c.textMuted, fontSize = 13.sp)
+                                            Text("搜主播名、房间号或粘贴直播间链接…", color = c.textMuted, fontSize = 13.sp)
                                         }
                                         inner()
                                     }
@@ -627,7 +666,11 @@ fun DiscoverScreen(
                                     tint = c.textMuted,
                                     modifier = Modifier
                                         .size(18.dp)
-                                        .clickable { searchQuery = "" },
+                                        .clickable {
+                                            searchQuery = ""
+                                            searchResults = emptyList()
+                                            searchPerformed = false
+                                        },
                                 )
                             }
                         }
@@ -637,40 +680,253 @@ fun DiscoverScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                            ) {
+                                val allSel = searchPlatform == null
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .height(30.dp)
+                                        .clip(CircleShape)
+                                        .background(if (allSel) c.accentSoft else c.well)
+                                        .border(1.dp, if (allSel) c.accentBorder else Color.Transparent, CircleShape)
+                                        .clickable {
+                                            searchPlatform = null
+                                            if (searchQuery.isNotBlank() && !isDirectRoomInput(searchQuery.trim())) {
+                                                executeStreamerSearch(searchQuery, null)
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp),
+                                ) {
+                                    Text(
+                                        text = "全平台",
+                                        color = if (allSel) c.accent else c.textSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                }
                                 Platform.entries.forEach { p ->
                                     val sel = p == searchPlatform
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier
                                             .height(30.dp)
                                             .clip(CircleShape)
                                             .background(if (sel) c.accentSoft else c.well)
                                             .border(1.dp, if (sel) c.accentBorder else Color.Transparent, CircleShape)
-                                            .clickable { searchPlatform = p }
-                                            .padding(horizontal = 10.dp),
+                                            .clickable {
+                                                searchPlatform = p
+                                                if (searchQuery.isNotBlank() && !isDirectRoomInput(searchQuery.trim())) {
+                                                    executeStreamerSearch(searchQuery, p)
+                                                }
+                                            }
+                                            .padding(horizontal = 9.dp),
                                     ) {
-                                        PlatformBadgeIcon(p, size = 14.dp)
+                                        PlatformBadgeIcon(p, size = 13.dp)
                                         Text(
                                             text = p.shortName,
                                             color = if (sel) c.accent else c.textSecondary,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
                             }
 
+                            Spacer(Modifier.width(8.dp))
                             Button(
                                 onClick = { submitSearch() },
                                 enabled = searchQuery.isNotBlank(),
                                 shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentFg),
-                                modifier = Modifier.height(32.dp),
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .defaultMinSize(minWidth = 1.dp, minHeight = 1.dp),
                             ) {
-                                Text("直达", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (isDirectRoomInput(searchQuery.trim())) "直达" else "搜索",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+
+                        // 搜索结果区域
+                        if (searchLoading) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 18.dp),
+                            ) {
+                                CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("正在搜索主播直播间…", color = c.textMuted, fontSize = 12.5.sp)
+                            }
+                        } else if (searchPerformed) {
+                            val qTrim = searchQuery.trim()
+                            HorizontalDivider(color = c.borderSubtle)
+                            if (searchResults.isEmpty()) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp),
+                                ) {
+                                    Text("未找到「$qTrim」相关主播", color = c.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    if (qTrim.isNotEmpty()) {
+                                        TextButton(onClick = {
+                                            val p = searchPlatform ?: selectedPlatform
+                                            searchOpen = false
+                                            onOpenRoom(p, qTrim)
+                                        }) {
+                                            Text("直接当作房间号进入 ($qTrim)", color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = "找到 ${searchResults.size} 个相关直播间",
+                                        color = c.textMuted,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    if (qTrim.isNotEmpty()) {
+                                        Text(
+                                            text = "当作房间号直达 →",
+                                            color = c.accent,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable {
+                                                val p = searchPlatform ?: selectedPlatform
+                                                searchOpen = false
+                                                onOpenRoom(p, qTrim)
+                                            },
+                                        )
+                                    }
+                                }
+                                LazyColumn(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 360.dp),
+                                ) {
+                                    items(
+                                        items = searchResults,
+                                        key = { "${it.platform.id}:${it.roomId}" },
+                                    ) { item ->
+                                        val ctx = LocalContext.current
+                                        val avatarReq = remember(item.avatar, item.cover) {
+                                            ImageRequest.Builder(ctx)
+                                                .data(item.avatar.ifBlank { item.cover })
+                                                .size(96, 96)
+                                                .build()
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(c.well)
+                                                .clickable {
+                                                    searchOpen = false
+                                                    onOpenRoom(item.platform, item.roomId)
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        ) {
+                                            Box(modifier = Modifier.size(40.dp)) {
+                                                AsyncImage(
+                                                    model = avatarReq,
+                                                    contentDescription = item.streamer,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .clip(CircleShape)
+                                                        .background(c.surface),
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomEnd)
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (item.isLive) c.liveGreen else c.offlineRed)
+                                                        .border(1.5.dp, c.well, CircleShape),
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                ) {
+                                                    Text(
+                                                        text = item.streamer,
+                                                        color = c.textPrimary,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false),
+                                                    )
+                                                    PlatformBadgeIcon(item.platform, size = 13.dp)
+                                                }
+                                                Text(
+                                                    text = item.title.ifBlank { if (item.isLive) "正在直播中" else "暂未开播" },
+                                                    color = c.textSecondary,
+                                                    fontSize = 11.5.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    Text(
+                                                        text = if (item.isLive) "直播中" else "未开播",
+                                                        color = if (item.isLive) c.liveGreen else c.offlineRed,
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                    Text(
+                                                        text = "#${item.roomId}",
+                                                        color = c.textMuted,
+                                                        fontSize = 10.5.sp,
+                                                    )
+                                                    if (item.viewerCount > 0) {
+                                                        Text(
+                                                            text = "· ${formatViewers(item.viewerCount)}",
+                                                            color = c.textMuted,
+                                                            fontSize = 10.5.sp,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Icon(
+                                                Icons.Rounded.PlayArrow,
+                                                contentDescription = "进入",
+                                                tint = c.accent,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

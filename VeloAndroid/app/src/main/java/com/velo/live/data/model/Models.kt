@@ -56,6 +56,18 @@ data class DiscoverPage(
     val totalPages: Int,
 )
 
+data class SearchRoomResult(
+    val platform: Platform,
+    val roomId: String,
+    val streamer: String,
+    val title: String,
+    val avatar: String,
+    val cover: String,
+    val category: String,
+    val isLive: Boolean,
+    val viewerCount: Long,
+)
+
 data class QualityOption(
     val code: String,
     val label: String,

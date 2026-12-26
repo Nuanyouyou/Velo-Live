@@ -104,6 +104,8 @@ pub fn run() {
             hud::dispatch_player_action,
             hud::broadcast_theme,
             hud::minimize_main_app,
+            hud::open_external_url,
+            hud::open_in_explorer,
             hud::close_app,
         ])
         .build(tauri::generate_context!())

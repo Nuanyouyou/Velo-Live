@@ -370,4 +370,96 @@ object DouyuRepository {
         }
         return "" to 0L
     }
+
+    private fun parseHot(raw: Any?): Long {
+        if (raw is Number) return raw.toLong()
+        val s = raw?.toString()?.trim().orEmpty()
+        if (s.isEmpty()) return 0L
+        return when {
+            s.endsWith("万") -> ((s.dropLast(1).trim().toDoubleOrNull() ?: 0.0) * 10_000.0).toLong()
+            s.endsWith("亿") -> ((s.dropLast(1).trim().toDoubleOrNull() ?: 0.0) * 100_000_000.0).toLong()
+            else -> s.toLongOrNull() ?: 0L
+        }
+    }
+
+    suspend fun searchRooms(keyword: String): List<SearchRoomResult> = withContext(Dispatchers.IO) {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return@withContext emptyList()
+        val enc = java.net.URLEncoder.encode(kw, "UTF-8")
+        val byId = LinkedHashMap<String, SearchRoomResult>()
+
+        runCatching {
+            val req = Request.Builder()
+                .url("https://www.douyu.com/japi/search/api/searchShow?kw=$enc&page=1&pageSize=20")
+                .header("User-Agent", HttpHelper.DESKTOP_UA)
+                .header("Referer", "https://www.douyu.com/")
+                .build()
+            val body = HttpHelper.client.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val arr = JSONObject(body).optJSONObject("data")?.optJSONArray("relateShow")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val rid = item.optString("rid").trim().ifEmpty { item.optLong("rid", 0L).takeIf { it > 0 }?.toString().orEmpty() }
+                    if (rid.isEmpty() || rid == "0") continue
+                    byId[rid] = SearchRoomResult(
+                        platform = Platform.DOUYU,
+                        roomId = rid,
+                        streamer = item.optString("nickName").trim().ifEmpty { "斗鱼主播" },
+                        title = item.optString("roomName").trim(),
+                        avatar = HttpHelper.fixUrl(item.optString("avatar")),
+                        cover = HttpHelper.fixUrl(item.optString("roomSrc")),
+                        category = item.optString("cateName").trim(),
+                        isLive = item.optInt("isLive", 0) == 1,
+                        viewerCount = parseHot(item.opt("hot")),
+                    )
+                }
+            }
+        }
+
+        runCatching {
+            val req = Request.Builder()
+                .url("https://www.douyu.com/japi/search/api/searchUser?kw=$enc&page=1&pageSize=12&filterType=0")
+                .header("User-Agent", HttpHelper.DESKTOP_UA)
+                .header("Referer", "https://www.douyu.com/")
+                .build()
+            val body = HttpHelper.client.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val arr = JSONObject(body).optJSONObject("data")?.optJSONArray("relateUser")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val anchor = arr.optJSONObject(i)?.optJSONObject("anchorInfo") ?: continue
+                    val rid = anchor.optString("rid").trim().ifEmpty { anchor.optLong("rid", 0L).takeIf { it > 0 }?.toString().orEmpty() }
+                    if (rid.isEmpty() || rid == "0") continue
+                    val isLive = anchor.optInt("isLive", 0) == 1
+                    val avatar = HttpHelper.fixUrl(anchor.optString("avatar"))
+                    val title = anchor.optString("roomName").trim().ifEmpty { anchor.optString("description").trim() }
+                    val viewers = parseHot(anchor.opt("hot"))
+                    val existing = byId[rid]
+                    if (existing != null) {
+                        byId[rid] = existing.copy(
+                            avatar = existing.avatar.ifBlank { avatar },
+                            title = existing.title.ifBlank { title },
+                            isLive = existing.isLive || isLive,
+                            viewerCount = maxOf(existing.viewerCount, viewers),
+                        )
+                    } else {
+                        byId[rid] = SearchRoomResult(
+                            platform = Platform.DOUYU,
+                            roomId = rid,
+                            streamer = anchor.optString("nickName").trim().ifEmpty { "斗鱼主播" },
+                            title = title,
+                            avatar = avatar,
+                            cover = "",
+                            category = anchor.optString("cateName").trim(),
+                            isLive = isLive,
+                            viewerCount = viewers,
+                        )
+                    }
+                }
+            }
+        }
+
+        byId.values
+            .sortedWith(compareByDescending<SearchRoomResult> { it.isLive }.thenByDescending { it.viewerCount })
+            .take(20)
+    }
 }

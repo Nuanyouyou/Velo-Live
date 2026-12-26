@@ -25,6 +25,10 @@ import {
   Globe,
   ShieldCheck,
   Wifi,
+  ExternalLink,
+  MessageSquareWarning,
+  RotateCcw,
+  Film,
 } from "lucide-vue-next";
 import { useAppStore } from "../stores/app";
 import { useTheme } from "../composables/useTheme";
@@ -68,6 +72,7 @@ const navSections: Array<{ id: SettingsSection; label: string }> = [
   { id: "about", label: "关于流帧直播" },
 ];
 const copiedDiag = ref(false);
+const defaultRecordDir = ref("D:\\VeloRecordings");
 
 const closeBehaviorOptions: Array<{ id: CloseBehavior; label: string }> = [
   { id: "ask", label: "每次询问" },
@@ -155,9 +160,15 @@ watch(section, (next) => {
   }
 });
 
-onMounted(() => {
+onMounted(async () => {
   if (!store.doctor) store.runDoctor();
   refreshBiliUser();
+  try {
+    const rec = await api.getRecordingDefaultDir();
+    if (rec?.default_dir) defaultRecordDir.value = rec.default_dir;
+  } catch {
+    // ignore
+  }
 });
 
 onBeforeUnmount(() => {
@@ -378,6 +389,37 @@ async function pickMpvExe() {
   });
   if (typeof selected === "string" && selected) {
     draft.value.mpv_path = selected;
+  }
+}
+
+async function pickRecordDir() {
+  if (!tauriBridge.isTauri()) return;
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    title: "选择直播录屏视频保存文件夹",
+  });
+  if (typeof selected === "string" && selected) {
+    draft.value.record_dir = selected;
+    await store.saveGlobalConfig({ ...store.config, record_dir: selected });
+  }
+}
+
+async function resetRecordDir() {
+  draft.value.record_dir = "";
+  await store.saveGlobalConfig({ ...store.config, record_dir: "" });
+}
+
+async function openCurrentRecordDir() {
+  const target = (draft.value.record_dir || "").trim() || defaultRecordDir.value;
+  await tauriBridge.openInExplorer(target);
+}
+
+async function openExternal(url: string) {
+  try {
+    await tauriBridge.openExternalUrl(url);
+  } catch {
+    store.showToast("打开外部网页失败");
   }
 }
 
@@ -1060,6 +1102,54 @@ const capabilityChips = computed(() => {
             </div>
           </section>
 
+          <!-- 直播录屏保存路径 -->
+          <section class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <Film class="w-4 h-4 text-[var(--accent)]" />
+                <span class="text-[12.5px] font-medium text-[var(--text-primary)]">无损录屏保存路径</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="velo-press h-7 px-2.5 rounded-lg bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  @click="openCurrentRecordDir"
+                >
+                  <ExternalLink class="w-3 h-3" />
+                  <span>打开目录</span>
+                </button>
+                <button
+                  v-if="(draft.record_dir || '').trim()"
+                  type="button"
+                  class="velo-press h-7 px-2.5 rounded-lg bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  @click="resetRecordDir"
+                >
+                  <RotateCcw class="w-3 h-3" />
+                  <span>恢复默认</span>
+                </button>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <input
+                v-model="draft.record_dir"
+                type="text"
+                :placeholder="`默认保存至：${defaultRecordDir}`"
+                class="flex-1 h-9 px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs font-mono-tech text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                class="velo-press h-9 px-3.5 rounded-xl bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-active)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                @click="pickRecordDir"
+              >
+                <FolderOpen class="w-3.5 h-3.5" />
+                <span>选择文件夹</span>
+              </button>
+            </div>
+            <p class="text-[11px] text-[var(--text-muted)] m-0">
+              在直播间底栏点击录制按钮时，原画流将以无损封装（<code class="font-mono-tech">.mkv</code>，零转码零画质损失）直接保存到此目录。
+            </p>
+          </section>
+
           <section class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label class="block text-[var(--text-primary)] font-medium mb-1.5">补帧加速后端（A/N/I 显卡自适应）</label>
@@ -1413,6 +1503,26 @@ const capabilityChips = computed(() => {
               </button>
             </div>
 
+            <!-- 开源项目主页与问题反馈入口 -->
+            <div class="flex flex-wrap items-center gap-2.5 mt-4">
+              <button
+                type="button"
+                class="velo-press h-9 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[12.5px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                @click="openExternal(APP_META.githubRepo)"
+              >
+                <ExternalLink class="w-3.5 h-3.5" />
+                <span>访问 GitHub 开源主页</span>
+              </button>
+              <button
+                type="button"
+                class="velo-press h-9 px-4 rounded-xl bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[12.5px] font-medium text-[var(--text-primary)] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                @click="openExternal(APP_META.githubIssues)"
+              >
+                <MessageSquareWarning class="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span>反馈问题 / 提交建议 (Issues)</span>
+              </button>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-5 pt-4 border-t border-[var(--border-subtle)] text-[12px]">
               <div class="px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
                 <span class="text-[var(--text-muted)]">发行版本</span>
@@ -1449,6 +1559,15 @@ const capabilityChips = computed(() => {
             <div class="text-[13px] font-medium text-[var(--text-primary)]">版本迭代记录</div>
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.2</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 实时窗口缩放、主播名搜索、自定义录屏目录与 GitHub 反馈入口</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  恢复拖拽窗口边框时的 60fps 实时自适应缩放体验（兼顾防卡顿节流）；新增三平台主播名称搜索与全平台同搜；支持自定义录屏保存目录并修复录屏提醒被视频层遮挡的问题（新增一键打开所在目录与录制中徽标）；关于页新增 GitHub 仓库与 Issues 反馈直达按钮。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
                 <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.1</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 窄窗布局、监控浮窗与轻量无补帧安装优化</span>

@@ -20,7 +20,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use super::models::{
     CategoryGroup, CategoryItem, DiscoverPage, DiscoverRoom, QualityOption, RoomInfo,
-    StreamLineGroup,
+    SearchRoomResult, StreamLineGroup,
 };
 
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -897,6 +897,149 @@ pub async fn fetch_discover_rooms(
     }
 
     Ok(result)
+}
+
+fn parse_douyu_hot(v: Option<&Value>) -> i64 {
+    match v {
+        Some(Value::Number(n)) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)).unwrap_or(0),
+        Some(Value::String(s)) => {
+            let trimmed = s.trim();
+            if let Some(num) = trimmed.strip_suffix('万') {
+                (num.trim().parse::<f64>().unwrap_or(0.0) * 10_000.0).round() as i64
+            } else if let Some(num) = trimmed.strip_suffix('亿') {
+                (num.trim().parse::<f64>().unwrap_or(0.0) * 100_000_000.0).round() as i64
+            } else {
+                trimmed.parse::<i64>().unwrap_or(0)
+            }
+        }
+        _ => 0,
+    }
+}
+
+/// 按主播名/关键词搜索斗鱼直播间（并发合并在播房间 searchShow 与主播账号 searchUser）
+pub async fn search_rooms(client: &Client, keyword: &str) -> Result<Vec<SearchRoomResult>, String> {
+    let kw = keyword.trim();
+    if kw.is_empty() {
+        return Ok(Vec::new());
+    }
+    let enc = urlencoding::encode(kw);
+    let url_show = format!("https://www.douyu.com/japi/search/api/searchShow?kw={enc}&page=1&pageSize=20");
+    let url_user = format!(
+        "https://www.douyu.com/japi/search/api/searchUser?kw={enc}&page=1&pageSize=12&filterType=0"
+    );
+
+    let (res_show, res_user) = tokio::join!(
+        client
+            .get(&url_show)
+            .header("Referer", "https://www.douyu.com/")
+            .send(),
+        client
+            .get(&url_user)
+            .header("Referer", "https://www.douyu.com/")
+            .send(),
+    );
+
+    let mut by_id: HashMap<String, SearchRoomResult> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+
+    if let Ok(resp) = res_show {
+        if let Ok(json) = resp.json::<Value>().await {
+            if let Some(arr) = json.pointer("/data/relateShow").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let rid = value_as_str(item.get("rid"));
+                    if rid.is_empty() || rid == "0" {
+                        continue;
+                    }
+                    let streamer = value_as_str(item.get("nickName"));
+                    let title = value_as_str(item.get("roomName"));
+                    let avatar = fix_url(&value_as_str(item.get("avatar")));
+                    let cover = fix_url(&value_as_str(item.get("roomSrc")));
+                    let category = value_as_str(item.get("cateName"));
+                    let is_live = value_as_i64(item.get("isLive")) == 1;
+                    let viewers = parse_douyu_hot(item.get("hot"));
+                    if !by_id.contains_key(&rid) {
+                        order.push(rid.clone());
+                    }
+                    by_id.insert(
+                        rid.clone(),
+                        SearchRoomResult {
+                            platform: "douyu".to_string(),
+                            room_id: rid,
+                            streamer: if streamer.is_empty() { "斗鱼主播".to_string() } else { streamer },
+                            title,
+                            avatar,
+                            cover,
+                            category,
+                            is_live,
+                            viewer_count: viewers,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    if let Ok(resp) = res_user {
+        if let Ok(json) = resp.json::<Value>().await {
+            if let Some(arr) = json.pointer("/data/relateUser").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let Some(anchor) = item.get("anchorInfo") else {
+                        continue;
+                    };
+                    let rid = value_as_str(anchor.get("rid"));
+                    if rid.is_empty() || rid == "0" {
+                        continue;
+                    }
+                    let streamer = value_as_str(anchor.get("nickName"));
+                    let title = value_as_str(anchor.get("roomName"))
+                        .if_empty_else(|| value_as_str(anchor.get("description")));
+                    let avatar = fix_url(&value_as_str(anchor.get("avatar")));
+                    let category = value_as_str(anchor.get("cateName"));
+                    let is_live = value_as_i64(anchor.get("isLive")) == 1;
+                    let viewers = parse_douyu_hot(anchor.get("hot"));
+
+                    if let Some(existing) = by_id.get_mut(&rid) {
+                        if existing.avatar.is_empty() {
+                            existing.avatar = avatar;
+                        }
+                        if existing.title.is_empty() {
+                            existing.title = title;
+                        }
+                        existing.is_live = existing.is_live || is_live;
+                        existing.viewer_count = existing.viewer_count.max(viewers);
+                    } else {
+                        order.push(rid.clone());
+                        by_id.insert(
+                            rid.clone(),
+                            SearchRoomResult {
+                                platform: "douyu".to_string(),
+                                room_id: rid,
+                                streamer: if streamer.is_empty() { "斗鱼主播".to_string() } else { streamer },
+                                title,
+                                avatar,
+                                cover: String::new(),
+                                category,
+                                is_live,
+                                viewer_count: viewers,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    let mut results: Vec<SearchRoomResult> = order
+        .into_iter()
+        .filter_map(|id| by_id.remove(&id))
+        .collect();
+    results.sort_by(|a, b| {
+        b.is_live
+            .cmp(&a.is_live)
+            .then_with(|| b.viewer_count.cmp(&a.viewer_count))
+    });
+    results.truncate(24);
+    Ok(results)
 }
 
 // ---------- 纯 Rust 斗鱼 WebSocket + STT 实时弹幕循环 ----------

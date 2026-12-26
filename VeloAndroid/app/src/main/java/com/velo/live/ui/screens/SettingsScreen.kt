@@ -1,5 +1,7 @@
 package com.velo.live.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -29,6 +31,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -663,6 +667,48 @@ fun SettingsScreen(
                                 PlatformBadgeIcon(p, size = 14.dp)
                                 Text(p.shortName, color = c.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                    }
+
+                    HorizontalDivider(color = c.borderSubtle)
+
+                    fun openBrowser(url: String) {
+                        runCatching {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }.onFailure {
+                            Toast.makeText(ctx, "无法打开浏览器，请手动访问 $url", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Button(
+                            onClick = { openBrowser("https://github.com/Nuanyouyou/Velo-Live") },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentFg),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("GitHub 主页", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = { openBrowser("https://github.com/Nuanyouyou/Velo-Live/issues") },
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, c.accentBorder),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp),
+                        ) {
+                            Icon(Icons.Rounded.BugReport, null, tint = c.accent, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("反馈 Issues", color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }

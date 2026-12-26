@@ -605,4 +605,86 @@ object HuyaRepository {
         }
         return ExtractedHuyaStreams(recipeMap, lines, prioOrder, hlsFallbacks)
     }
+
+    suspend fun searchRooms(keyword: String): List<SearchRoomResult> = withContext(Dispatchers.IO) {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return@withContext emptyList()
+        val enc = java.net.URLEncoder.encode(kw, "UTF-8")
+        val url = "https://search.cdn.huya.com/?m=Search&do=getSearchContent&q=$enc&uid=0&v=4&typ=-5&livestate=0&rows=20&start=0"
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", HttpHelper.DESKTOP_UA)
+            .header("Referer", "https://www.huya.com/")
+            .build()
+        val body = HttpHelper.client.newCall(req).execute().use { it.body?.string().orEmpty() }
+        val responseObj = JSONObject(body).optJSONObject("response") ?: return@withContext emptyList()
+
+        val byId = LinkedHashMap<String, SearchRoomResult>()
+
+        val liveDocs = responseObj.optJSONObject("3")?.optJSONArray("docs")
+        if (liveDocs != null) {
+            for (i in 0 until liveDocs.length()) {
+                val d = liveDocs.optJSONObject(i) ?: continue
+                val rid = d.optString("room_id").trim().ifEmpty { d.optLong("room_id", 0L).takeIf { it > 0 }?.toString().orEmpty() }
+                if (rid.isEmpty() || rid == "0") continue
+                val streamer = d.optString("game_nick").trim().ifEmpty { "虎牙主播" }
+                val title = d.optString("game_roomName").trim().ifEmpty { d.optString("game_introduction").trim() }
+                val avatar = HttpHelper.fixUrl(d.optString("game_avatarUrl180").ifBlank { d.optString("game_avatarUrl52") })
+                val cover = HttpHelper.fixUrl(d.optString("game_screenshot"))
+                val cat = d.optString("game_name").trim()
+                val viewers = maxOf(d.optLong("game_total_count", 0L), d.optLong("game_activityCount", 0L))
+                byId[rid] = SearchRoomResult(
+                    platform = Platform.HUYA,
+                    roomId = rid,
+                    streamer = streamer,
+                    title = title,
+                    avatar = avatar,
+                    cover = cover,
+                    category = cat,
+                    isLive = true,
+                    viewerCount = viewers,
+                )
+            }
+        }
+
+        val anchorDocs = responseObj.optJSONObject("1")?.optJSONArray("docs")
+        if (anchorDocs != null) {
+            for (i in 0 until anchorDocs.length()) {
+                val d = anchorDocs.optJSONObject(i) ?: continue
+                val rid = d.optString("room_id").trim().ifEmpty { d.optLong("room_id", 0L).takeIf { it > 0 }?.toString().orEmpty() }
+                if (rid.isEmpty() || rid == "0") continue
+                val isLive = d.optBoolean("gameLiveOn", false)
+                val streamer = d.optString("game_nick").trim().ifEmpty { "虎牙主播" }
+                val title = d.optString("live_intro").trim().ifEmpty { d.optString("recommended_text").trim() }
+                val avatar = HttpHelper.fixUrl(d.optString("game_avatarUrl180").ifBlank { d.optString("game_avatarUrl52") })
+                val cat = d.optString("game_name").trim().ifEmpty { d.optString("rec_game_name").trim() }
+                val viewers = d.optLong("game_activityCount", 0L)
+                val existing = byId[rid]
+                if (existing != null) {
+                    byId[rid] = existing.copy(
+                        avatar = existing.avatar.ifBlank { avatar },
+                        title = existing.title.ifBlank { title },
+                        isLive = existing.isLive || isLive,
+                        viewerCount = maxOf(existing.viewerCount, viewers),
+                    )
+                } else {
+                    byId[rid] = SearchRoomResult(
+                        platform = Platform.HUYA,
+                        roomId = rid,
+                        streamer = streamer,
+                        title = title,
+                        avatar = avatar,
+                        cover = "",
+                        category = cat,
+                        isLive = isLive,
+                        viewerCount = viewers,
+                    )
+                }
+            }
+        }
+
+        byId.values
+            .sortedWith(compareByDescending<SearchRoomResult> { it.isLive }.thenByDescending { it.viewerCount })
+            .take(20)
+    }
 }

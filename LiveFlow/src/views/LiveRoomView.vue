@@ -130,6 +130,17 @@ function onRoomContextMenu(e: MouseEvent) {
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <button
+            v-if="store.isRecording"
+            type="button"
+            :title="`正在无损录屏：${store.recordingPath || ''}（点击停止录制）`"
+            class="velo-press px-2.5 h-7 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/35 text-red-500 text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            @click="store.toggleRecording()"
+          >
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+            <span>录制中</span>
+          </button>
+
           <div
             v-if="store.playerState === 'compiling_trt' || store.playerState === 'starting'"
             class="px-3 h-7 rounded-full bg-[var(--accent-soft)] text-[11.5px] text-[var(--accent-text)] font-medium flex items-center gap-1.5"

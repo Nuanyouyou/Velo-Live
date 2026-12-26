@@ -4,13 +4,20 @@
 //!   松手瞬间单次精准落位，彻底根除高回报率鼠标与高 GPU 负载下的缩放卡顿；
 //! - 统一支持 OS 全屏、窗口全屏与小窗模式的精确贴合与 OS 级点击检测。
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
-use std::sync::{mpsc, Mutex, Once};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+use std::sync::{mpsc, Mutex, Once, OnceLock};
+use std::time::Instant;
 use tauri::{AppHandle, Manager};
 
 static VIEWPORT_CHILD_HWND: AtomicIsize = AtomicIsize::new(0);
 static IS_SIZING: AtomicBool = AtomicBool::new(false);
+static LAST_GRANDCHILD_SYNC_MS: AtomicU64 = AtomicU64::new(0);
+static VP_MONO_EPOCH: OnceLock<Instant> = OnceLock::new();
 static LAST_BOUNDS: Mutex<Option<(i32, i32, i32, i32, bool)>> = Mutex::new(None);
+
+fn vp_now_ms() -> u64 {
+    VP_MONO_EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
 
 pub fn set_sizing_active(active: bool) {
     IS_SIZING.store(active, Ordering::SeqCst);
@@ -44,7 +51,7 @@ mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, EnumChildWindows, GetClientRect, GetWindowRect, IsChild,
         IsWindowVisible, RegisterClassW, SetWindowPos, ShowWindow, WindowFromPoint, HWND_TOP,
-        SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOREDRAW, SWP_NOZORDER,
+        SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
         SWP_SHOWWINDOW, SW_HIDE, WINDOW_EX_STYLE, WM_SIZE, WNDCLASSW, WNDCLASS_STYLES, WS_CHILD,
         WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
     };
@@ -73,14 +80,19 @@ mod win {
         BOOL(1)
     }
 
-    /// 跨进程 mpv.exe D3D11 SwapChain 每次 ResizeBuffers 耗时 100~250ms；
-    /// 拖拽中（IS_SIZING=true 且 !force）完全跳过跨进程调整，直到松手（WM_EXITSIZEMOVE）单次精准落位。
+    /// 跨进程 mpv.exe D3D11 SwapChain ResizeBuffers 通过 SWP_ASYNCWINDOWPOS 异步投递，
+    /// 拖拽期间按 ~50ms 节流同步，兼顾实时画面跟随与主线程零阻塞；松手时 force=true 精准落位。
     pub unsafe fn sync_grandchildren(host: HWND, w: i32, h: i32, force: bool) {
         if w <= 0 || h <= 0 {
             return;
         }
         if IS_SIZING.load(Ordering::Relaxed) && !force {
-            return;
+            let now = vp_now_ms();
+            let prev = LAST_GRANDCHILD_SYNC_MS.load(Ordering::Relaxed);
+            if now.saturating_sub(prev) < 50 {
+                return;
+            }
+            LAST_GRANDCHILD_SYNC_MS.store(now, Ordering::Relaxed);
         }
         let payload = SizePayload { w, h };
         let _ = EnumChildWindows(
@@ -140,11 +152,7 @@ mod win {
 
         let was_visible = IsWindowVisible(child).as_bool();
         if was_visible {
-            let mut flags =
-                SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
-            if IS_SIZING.load(Ordering::Relaxed) && !force_grandchild {
-                flags |= SWP_NOREDRAW;
-            }
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
             let _ = SetWindowPos(child, None, x, y, width, height, flags);
         } else {
             let _ = SetWindowPos(
@@ -160,6 +168,8 @@ mod win {
 
         if !was_visible || force_grandchild {
             sync_grandchildren(child, width, height, true);
+        } else if IS_SIZING.load(Ordering::Relaxed) {
+            sync_grandchildren(child, width, height, false);
         }
     }
 
@@ -487,7 +497,6 @@ pub async fn set_viewport_bounds(
     if hud_state.in_fullscreen.load(Ordering::SeqCst)
         || hud_state.in_mini.load(Ordering::SeqCst)
         || hud_state.in_window_fs.load(Ordering::SeqCst)
-        || is_sizing_active()
     {
         return Ok(());
     }

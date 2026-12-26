@@ -161,6 +161,12 @@ impl MpvIpcClient {
             .unwrap_or(false)
     }
 
+    pub fn show_osd_text(&self, text: &str, duration_ms: u32) -> bool {
+        self.send_command(json!(["show-text", text, duration_ms]))
+            .and_then(|r| r.get("error").and_then(|v| v.as_str()).map(|s| s == "success"))
+            .unwrap_or(false)
+    }
+
     pub fn apply_aspect_mode(&self, mode: &str) {
         match mode {
             "fill" => {

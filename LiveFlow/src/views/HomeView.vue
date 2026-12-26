@@ -10,6 +10,9 @@ import {
   Loader2,
   ChevronDown,
   ChevronUp,
+  Search,
+  X,
+  ArrowUpRight,
 } from "lucide-vue-next";
 import { useAppStore } from "../stores/app";
 import { useSlidingIndicator } from "../composables/useSlidingIndicator";
@@ -549,6 +552,27 @@ function toggleDiscoverFavorite(room: DiscoverRoom) {
   });
 }
 
+function openSearchResult(item: { platform: PlatformType; room_id: string }) {
+  store.closeSearchPanel();
+  store.openRoom(item.room_id, undefined, item.platform);
+}
+
+function toggleSearchFavorite(item: {
+  platform: PlatformType;
+  room_id: string;
+  title: string;
+  streamer: string;
+  avatar: string;
+}) {
+  store.toggleFavoriteRoom({
+    platform: item.platform,
+    room_id: item.room_id,
+    alias: item.title,
+    streamer: item.streamer,
+    avatar: item.avatar,
+  });
+}
+
 function platformShort(p?: PlatformType | string): string {
   const key = (p || "huya") as PlatformType;
   return PLATFORM_META[key]?.short || "虎牙";
@@ -570,7 +594,213 @@ function formatViewers(n?: number): string {
     >
       <div class="max-w-[1380px] mx-auto">
         <div class="overflow-x-clip">
-          <Transition :name="homeSlideDir" mode="out-in">
+          <!-- ==================== 搜索主播结果画廊 ==================== -->
+          <div v-if="store.searchPanelOpen" class="space-y-5">
+            <header class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--border-subtle)]">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
+                  <Search class="w-4 h-4" />
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="font-display text-[19px] font-bold text-[var(--text-primary)] m-0 truncate">
+                      搜索「{{ store.searchKeyword }}」
+                    </h1>
+                    <span class="text-[12px] text-[var(--text-muted)] tabular-nums">
+                      <template v-if="store.searchLoading">正在检索中…</template>
+                      <template v-else>共找到 {{ store.searchResults.length }} 个相关直播间</template>
+                    </span>
+                  </div>
+                  <p class="text-[11.5px] text-[var(--text-muted)] m-0 mt-0.5">
+                    优先展示正在开播的直播间，支持单平台精准搜索或三平台一键同搜
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  class="velo-press h-8 px-3 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  @click="
+                    store.closeSearchPanel();
+                    store.openRoom(
+                      store.searchKeyword,
+                      undefined,
+                      store.searchScope === 'all' ? store.discoverPlatform : store.searchScope
+                    );
+                  "
+                >
+                  <ArrowUpRight class="w-3.5 h-3.5" />
+                  <span>直接当作房间号进入</span>
+                </button>
+                <button
+                  type="button"
+                  class="velo-press h-8 px-3.5 rounded-full bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  @click="store.closeSearchPanel()"
+                >
+                  <X class="w-3.5 h-3.5" />
+                  <span>返回浏览</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- 平台范围筛选胶囊 -->
+            <div class="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                class="h-8 px-3.5 rounded-full text-[12px] font-medium transition-all cursor-pointer border"
+                :class="
+                  store.searchScope === 'all'
+                    ? 'bg-[var(--accent)] border-transparent text-[var(--accent-fg)] font-semibold'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                "
+                @click="store.runStreamerSearch(store.searchKeyword, 'all')"
+              >
+                全平台三端同搜
+              </button>
+              <button
+                v-for="p in PLATFORM_LIST"
+                :key="`search-scope-${p.id}`"
+                type="button"
+                class="h-8 px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer border"
+                :class="
+                  store.searchScope === p.id
+                    ? 'bg-[var(--accent)] border-transparent text-[var(--accent-fg)] font-semibold'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                "
+                @click="store.runStreamerSearch(store.searchKeyword, p.id)"
+              >
+                <PlatformIcon :platform="p.id" :size="14" />
+                <span>{{ p.name }}</span>
+              </button>
+            </div>
+
+            <!-- 加载中 -->
+            <div v-if="store.searchLoading" class="py-16 flex flex-col items-center gap-2.5 text-[var(--text-muted)]">
+              <Loader2 class="w-6 h-6 animate-spin text-[var(--accent)]" />
+              <span class="text-[12.5px]">正在搜索相关主播与直播间…</span>
+            </div>
+
+            <!-- 报错 -->
+            <div
+              v-else-if="store.searchError"
+              class="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-2"
+            >
+              <p class="text-[13px] text-[var(--text-primary)] m-0">搜索请求失败：{{ store.searchError }}</p>
+              <button
+                type="button"
+                class="h-8 px-4 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer"
+                @click="store.runStreamerSearch(store.searchKeyword, store.searchScope)"
+              >
+                重试搜索
+              </button>
+            </div>
+
+            <!-- 空结果 -->
+            <div
+              v-else-if="!store.searchResults.length"
+              class="p-10 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-2.5"
+            >
+              <p class="text-[14px] font-semibold text-[var(--text-primary)] m-0">
+                未在当前范围找到「{{ store.searchKeyword }}」相关主播
+              </p>
+              <p class="text-[12px] text-[var(--text-muted)] m-0">
+                可以点击上方「全平台三端同搜」扩大范围，或直接输入房间号直达。
+              </p>
+            </div>
+
+            <!-- 结果卡片网格 -->
+            <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+              <div
+                v-for="item in store.searchResults"
+                :key="`${item.platform}:${item.room_id}`"
+                class="group rounded-[15px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] p-3.5 flex flex-col gap-3 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                style="box-shadow: var(--card-shadow);"
+                @click="openSearchResult(item)"
+              >
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="relative shrink-0">
+                    <img
+                      v-if="item.avatar || item.cover"
+                      :src="item.avatar || item.cover"
+                      alt=""
+                      class="w-11 h-11 rounded-full object-cover bg-[var(--bg-surface-alt)] ring-1 ring-[var(--border-subtle)]"
+                      referrerpolicy="no-referrer"
+                    />
+                    <div
+                      v-else
+                      class="w-11 h-11 rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)] font-bold text-sm flex items-center justify-center"
+                    >
+                      {{ item.streamer.slice(0, 1) }}
+                    </div>
+                    <span
+                      class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ring-2 ring-[var(--bg-surface)]"
+                      :class="item.is_live ? 'bg-emerald-500' : 'bg-rose-500/80'"
+                      :title="item.is_live ? '正在直播' : '暂未开播'"
+                    />
+                  </div>
+
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-[13.5px] font-bold text-[var(--text-primary)] truncate">
+                        {{ item.streamer }}
+                      </span>
+                      <PlatformIcon :platform="item.platform" :size="13" class="shrink-0" />
+                    </div>
+                    <p
+                      class="text-[12px] text-[var(--text-secondary)] truncate m-0 mt-0.5"
+                      :title="item.title"
+                    >
+                      {{ item.title || (item.is_live ? "正在直播中" : "暂未开播") }}
+                    </p>
+                    <div class="flex items-center gap-2 mt-1.5 text-[11px] text-[var(--text-muted)]">
+                      <span
+                        class="px-1.5 py-[1px] rounded-md font-medium"
+                        :class="
+                          item.is_live
+                            ? 'bg-emerald-500/12 text-emerald-500'
+                            : 'bg-rose-500/12 text-rose-500'
+                        "
+                      >
+                        {{ item.is_live ? "直播中" : "未开播" }}
+                      </span>
+                      <span class="font-mono-tech">#{{ item.room_id }}</span>
+                      <span v-if="item.viewer_count > 0" class="inline-flex items-center gap-0.5 tabular-nums ml-auto">
+                        <Eye class="w-3 h-3" />
+                        {{ formatViewers(item.viewer_count) }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/70">
+                  <span class="text-[11px] text-[var(--text-muted)] truncate">
+                    {{ item.category || PLATFORM_META[item.platform]?.name }}
+                  </span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      class="h-6 px-2.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer"
+                      :class="
+                        favoriteKeySet.has(`${item.platform}:${item.room_id}`)
+                          ? 'bg-[var(--heart-soft)] text-[var(--heart)]'
+                          : 'bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--heart)]'
+                      "
+                      @click.stop="toggleSearchFavorite(item)"
+                    >
+                      {{ favoriteKeySet.has(`${item.platform}:${item.room_id}`) ? "已关注" : "+ 关注" }}
+                    </button>
+                    <span class="h-6 px-2.5 rounded-full bg-[var(--accent-soft)] group-hover:bg-[var(--accent)] text-[var(--accent-text)] group-hover:text-[var(--accent-fg)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors">
+                      <Play class="w-2.5 h-2.5 fill-current" />
+                      <span>进入</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <Transition v-else :name="homeSlideDir" mode="out-in">
             <!-- ==================== 视图 1：我的关注 ==================== -->
             <div v-if="homeTab === 'favorites'" key="favorites" class="space-y-6">
               <!-- 顶部画报风标题 + 快速添加关注与刷新 -->
