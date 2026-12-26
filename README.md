@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/hero-banner.png" alt="流帧直播 · Velo Live" width="100%" />
+  <img src="https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/hero-banner.png" alt="流帧直播 · Velo Live" width="100%" />
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 ### ☀️ 1. Windows PC · 直播广场（温润亚麻浅色）
 
-![Windows PC 直播广场浅色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/pc-discover-light.jpg)
+![Windows PC 直播广场浅色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-discover-light.jpg)
 
 - 🧭 **可折叠暖调左侧导航栏**：一键切换「直播广场」「我的关注」「正在播放」，支持虎牙、斗鱼、B站快捷直达；底部集成「偏好设置」与浅/深外观滑块切换。
 - 🔎 **顶部跨平台胶囊搜索**：既支持输入房间号或直接粘贴三平台直播间链接秒进，也支持 **直接输入主播名称** 进行单平台或全平台三端同搜，一眼查看开播状态并直达直播间。
@@ -50,7 +50,7 @@
 
 ### 🌙 2. Windows PC · 直播广场（丝绒暗影院深色）
 
-![Windows PC 直播广场深色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/pc-discover-dark.jpg)
+![Windows PC 直播广场深色](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-discover-dark.jpg)
 
 - 🖤 **低眩光暖炭暗黑配色**：针对夜间观赛与长时间看直播专门调校的「丝绒暗影院」深色材质，搭配温润琥珀金高亮，告别生硬刺眼的纯黑高对比。
 - 🎨 **丝滑主题过渡**：支持在左下角、顶栏快捷图标或偏好设置中无缝切换浅色、深色或跟随 Windows 系统自动切换。
@@ -59,7 +59,7 @@
 
 ### 🎥 3. Windows PC · 120fps AI 补帧直播间（实机界面）
 
-![Windows PC 120fps 补帧直播间](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/pc-liveroom.png)
+![Windows PC 120fps 补帧直播间](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-liveroom.png)
 
 > *注：为避免公开仓库展示第三方实时直播版权画面，下方演示图已将视频流区域替换为柔和影院渐变舞台，外围界面、帧率遥测、播控坞与实时聊天均为实机界面。*
 
@@ -72,7 +72,7 @@
 
 ### ⚙️ 4. Windows PC · 偏好设置与硬件调校
 
-![Windows PC 偏好设置](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/pc-settings.jpg)
+![Windows PC 偏好设置](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/pc-settings.jpg)
 
 - 🗂️ **清晰分类的左侧设置导航**：涵盖「常规与外观」「账号与高画质」「播放与补帧」「快捷键与硬件」「关于流帧直播」五大板块。
 - 🖼️ **可视化三卡片主题切换**：直观预览并切换「温润亚麻陶瓷」「丝绒暗影院」「跟随系统外观」。
@@ -82,7 +82,7 @@
 
 ### 📱 5. Android 移动端 · 直播广场 / 我的关注 / 偏好设置（双主题实拍）
 
-![Android 移动端四屏联展](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/android-showcase-main.png)
+![Android 移动端四屏联展](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/android-showcase-main.png)
 
 - ☀️🌙 **直播广场（左一、左二 · 亚麻浅色 & 丝绒深色）**：延续桌面端温润影院美学，顶部集成 **主播名/房间号全平台搜索** 与一键主题切换；支持虎牙/斗鱼/B站弹簧滑块平滑切台、下拉刷新实时剔除已下播房间、焦点赛事大卡与横向黄金比例双列小卡（左上蓝光码率、左下实时热度、右上跳动爱心一键关注）。
 - ❤️ **我的关注（右二 · 丝绒深色）**：实时同步全平台开播状态，顶部一眼掌握开播人数并通过横向头像光环一键进房，清晰区分「正在热播（🟢 绿点）」与「暂未开播（🔴 红点）」，支持全部/直播中/未开播快速筛选。
@@ -92,7 +92,7 @@
 
 ### 🎬 6. Android 移动端 · 竖屏聊天与横屏沉浸观赛
 
-![Android 竖屏与横屏直播间](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@1342b0d/docs/screenshots/android-showcase-player.png)
+![Android 竖屏与横屏直播间](https://cdn.jsdelivr.net/gh/Nuanyouyou/Velo-Live@35de4a7/docs/screenshots/android-showcase-player.png)
 
 - 📐 **竖屏直播间（左）**：上方 16:9 原生硬解舞台支持右上角 **线路与画质独立选单**（切线路自动保持当前清晰度）、左下实时人气、右下快捷切换 **系统画中画小窗（支持小窗显示弹幕）** 与横屏全屏；下方展示主播信息卡片、高并发持续滚动聊天流，底部配备「弹幕设置」（字号/速度/区域/10%–100% 不透明度/关键词屏蔽）与快捷发弹幕栏。
 - 📺 **横屏沉浸观赛（右）**：极简透明顶部信息条（标题、主播人气、实时时间与电量）；画面左侧上下滑动平滑调节 **屏幕亮度**、右侧上下滑动调节 **媒体音量**（通透磨砂竖向胶囊条，松手自动隐藏）；右下角集齐画质切换、画面比例、弹幕设置、**「我的关注」右侧常驻快切列表（点选其他主播原地无缝切台不收起）**、画中画小窗与退出横屏。
