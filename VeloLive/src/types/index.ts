@@ -1,6 +1,6 @@
 export const APP_META = {
   name: "流帧直播 · Velo Live",
-  version: "2.3.5",
+  version: "2.3.6",
   build: "2026.12.28",
   channel: "Stable · Windows x64",
   arch: "Tauri v2 · Pure Rust · Vue 3",

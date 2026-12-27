@@ -398,6 +398,10 @@ export const tauriBridge = {
     if (!isTauriRuntime()) return;
     await invoke("hide_bar_popover");
   },
+  resizeBarPopover: async (width: number, height: number): Promise<void> => {
+    if (!isTauriRuntime()) return;
+    await invoke("resize_bar_popover", { width, height });
+  },
   getBarPopoverKind: async (): Promise<string> => {
     if (!isTauriRuntime()) return "quality";
     return await invoke<string>("get_bar_popover_kind");

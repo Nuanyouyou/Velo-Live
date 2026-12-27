@@ -97,6 +97,7 @@ pub fn run() {
             hud::show_context_menu,
             hud::hide_context_menu,
             hud::show_bar_popover,
+            hud::resize_bar_popover,
             hud::hide_bar_popover,
             hud::get_bar_popover_kind,
             hud::set_stats_monitor_visible,

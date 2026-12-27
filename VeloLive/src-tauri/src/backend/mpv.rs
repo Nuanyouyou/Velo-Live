@@ -452,7 +452,8 @@ impl MpvController {
                 .trim_end_matches('0')
                 .trim_end_matches('.')
                 .to_string();
-            vf_chain.push(format!("d3d11vpp=scale={scale_str}:scaling-mode=nvidia:format=bgra"));
+            // 必须使用 format=nv12：在 mpv gpu-next / d3d11 下 format=bgra 会导致 D3D11 CreateShaderResourceView 报 0x80070057 并渲染纯紫屏
+            vf_chain.push(format!("d3d11vpp=scale={scale_str}:scaling-mode=nvidia:format=nv12"));
             args.push("--glsl-shaders-clr".into());
         } else {
             args.push("--hwdec=auto-safe".into());

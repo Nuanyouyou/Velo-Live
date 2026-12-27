@@ -1582,6 +1582,15 @@ const capabilityChips = computed(() => {
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
                 <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.6</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 修复 RIFE/MVT 补帧、RTX VSR 紫屏、掉帧误报并新增直播间模式详解浮层</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  彻底修复 MVT 120 在直播流 VFR 下的帧率不匹配报错与 RIFE 120 在 TensorRT 下的参数异常，全部 4 套补帧模式在 1440p60 实机真流下均稳跑 120fps；修复 NVIDIA RTX VSR 在 gpu-next 下因 format=bgra 导致的 D3D11 纯紫屏（切换 format=nv12 实现无报错真超分）；修复从底栏切换引擎未重置预热导致的掉帧误报，并在直播间补帧选单新增「? 模式说明」按钮，悬停或点击可在隔壁展开与偏好设置一致的模式详解卡片。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
+                <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.5</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 多显卡自适应高画质补帧全面升级与运行期掉帧守护</span>
                 </div>

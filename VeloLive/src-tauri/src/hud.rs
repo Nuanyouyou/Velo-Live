@@ -253,6 +253,7 @@ pub struct HudState {
     pub bar_pop_is_volume: Arc<AtomicBool>,
     pub bar_pop_kind: Arc<Mutex<String>>,
     pub bar_pop_trigger_rect: Arc<Mutex<Option<(i32, i32, i32, i32)>>>,
+    pub bar_pop_anchor: Arc<Mutex<Option<(i32, i32, f64, f64)>>>,
     pub stats_enabled: Arc<AtomicBool>,
     pub stats_shown: Arc<AtomicBool>,
     pub close_dialog_shown: Arc<AtomicBool>,
@@ -282,6 +283,7 @@ impl Default for HudState {
             bar_pop_is_volume: Arc::new(AtomicBool::new(false)),
             bar_pop_kind: Arc::new(Mutex::new("quality".to_string())),
             bar_pop_trigger_rect: Arc::new(Mutex::new(None)),
+            bar_pop_anchor: Arc::new(Mutex::new(None)),
             stats_enabled: Arc::new(AtomicBool::new(false)),
             stats_shown: Arc::new(AtomicBool::new(false)),
             close_dialog_shown: Arc::new(AtomicBool::new(false)),
@@ -761,8 +763,55 @@ fn show_bar_popover_inner(
     if let Ok(mut guard) = state.bar_pop_trigger_rect.lock() {
         *guard = trigger_rect;
     }
+    if let Ok(mut guard) = state.bar_pop_anchor.lock() {
+        *guard = Some((anchor_x, anchor_y, logical_w, logical_h));
+    }
     state.bar_pop_shown.store(true, Ordering::SeqCst);
     let _ = app.emit("velo://bar-popover-opened", kind);
+}
+
+fn resize_bar_popover_inner(app: &AppHandle, state: &HudState, logical_w: f64, logical_h: f64) {
+    if !state.bar_pop_shown.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(pop) = app.get_webview_window("bar-popover") else {
+        return;
+    };
+    let anchor = state.bar_pop_anchor.lock().ok().and_then(|g| *g);
+    let Some((anchor_x, anchor_y, base_w, _base_h)) = anchor else {
+        return;
+    };
+
+    let mut scale = 1.0_f64;
+    let mut mon_left = 0_i32;
+    let mut mon_top = 0_i32;
+    let mut mon_right = 1920_i32;
+    let mut mon_bottom = 1080_i32;
+
+    if let Some(main_win) = app.get_webview_window("main") {
+        if let Ok(Some(mon)) = main_win.current_monitor() {
+            scale = mon.scale_factor();
+            mon_left = mon.position().x;
+            mon_top = mon.position().y;
+            mon_right = mon_left + mon.size().width as i32;
+            mon_bottom = mon_top + mon.size().height as i32;
+        }
+    }
+
+    let pop_w = (logical_w * scale).round().max(44.0) as i32;
+    let pop_h = (logical_h * scale).round().max(64.0) as i32;
+    let base_pop_w = (base_w * scale).round().max(44.0) as i32;
+    let pad = (8.0 * scale).round() as i32;
+    let gap = (6.0 * scale).round() as i32;
+
+    // 尽量保持左侧主选单锚定在原触发按钮正上方，右侧展开详细介绍面板；靠近屏幕右边缘时自动内收不截断
+    let base_left = (anchor_x - base_pop_w / 2)
+        .clamp(mon_left + pad, (mon_right - base_pop_w - pad).max(mon_left + pad));
+    let x = base_left.clamp(mon_left + pad, (mon_right - pop_w - pad).max(mon_left + pad));
+    let y = (anchor_y - pop_h - gap).clamp(mon_top + pad, (mon_bottom - pop_h - pad).max(mon_top + pad));
+
+    let _ = pop.set_size(PhysicalSize::new(pop_w as u32, pop_h as u32));
+    let _ = pop.set_position(PhysicalPosition::new(x, y));
 }
 
 fn hide_bar_popover_inner(app: &AppHandle, state: &HudState) {
@@ -2154,6 +2203,17 @@ pub async fn hide_bar_popover(app: AppHandle) -> Result<(), String> {
         }
     })
     .map_err(|e| format!("隐藏底部菜单失败: {e}"))
+}
+
+#[tauri::command]
+pub async fn resize_bar_popover(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
+    let app_clone = app.clone();
+    app.run_on_main_thread(move || {
+        if let Some(st) = app_clone.try_state::<HudState>() {
+            resize_bar_popover_inner(&app_clone, &st, width, height);
+        }
+    })
+    .map_err(|e| format!("调整底部菜单尺寸失败: {e}"))
 }
 
 #[tauri::command]

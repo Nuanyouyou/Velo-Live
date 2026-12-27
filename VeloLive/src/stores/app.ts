@@ -355,15 +355,16 @@ export const useAppStore = defineStore("app", () => {
   let visualDebounce: number | null = null;
 
   // 运行期补帧掉帧守护：当用户手动选了超出本机算力的补帧模式（如低配卡强开高负载模式）时，
-  // 连续 6 秒明显达不到目标帧率或高速掉帧即弹出非遮挡顶部提示，支持一键平顺降档
+  // 预热 14 秒后若连续 8 秒明显达不到目标帧率或密集掉帧即弹出非遮挡顶部提示，支持一键平顺降档
   let frameGuardStartedAt = 0;
   let frameGuardLowStreak = 0;
   let frameGuardPrevDropped = 0;
   let frameGuardDropWindow: number[] = [];
   let frameGuardWarnedKey = "";
+  let frameGuardLastEngine = "";
 
   function resetFrameGuard() {
-    frameGuardStartedAt = Date.now();
+    frameGuardStartedAt = 0;
     frameGuardLowStreak = 0;
     frameGuardPrevDropped = 0;
     frameGuardDropWindow = [];
@@ -391,6 +392,15 @@ export const useAppStore = defineStore("app", () => {
     if (activePage.value !== "live" || playerState.value !== "playing" || t.paused) return;
     const eng = config.value.engine.engine;
     if (!["drba", "drba_lite", "rife", "mvt", "svp"].includes(eng)) return;
+    // 切换引擎瞬间可能仍收到旧进程残留遥测，严格比对引擎名并在变更时重置预热窗口
+    if (t.engine && t.engine !== eng) {
+      resetFrameGuard();
+      return;
+    }
+    if (frameGuardLastEngine !== eng) {
+      frameGuardLastEngine = eng;
+      resetFrameGuard();
+    }
     if (t.src_fps < 20 || t.out_fps < 1) return;
 
     const dispHz = t.display_fps > 20 ? t.display_fps : doctor.value?.display_hz || 120;
@@ -406,8 +416,8 @@ export const useAppStore = defineStore("app", () => {
       frameGuardPrevDropped = t.dropped_frames;
       return;
     }
-    // 给引擎留 10 秒预热缓冲期（含首帧拉流与显卡升频）
-    if (now - frameGuardStartedAt < 10_000) {
+    // 留足 14 秒稳态预热窗口（含首帧拉流、TensorRT 加载与显卡升频），绝不误报
+    if (now - frameGuardStartedAt < 14_000) {
       frameGuardPrevDropped = t.dropped_frames;
       return;
     }
@@ -419,11 +429,11 @@ export const useAppStore = defineStore("app", () => {
     const deltaDrop = Math.max(0, t.dropped_frames - frameGuardPrevDropped);
     frameGuardPrevDropped = t.dropped_frames;
     frameGuardDropWindow.push(deltaDrop);
-    if (frameGuardDropWindow.length > 6) frameGuardDropWindow.shift();
+    if (frameGuardDropWindow.length > 8) frameGuardDropWindow.shift();
     const recentDrops = frameGuardDropWindow.reduce((a, b) => a + b, 0);
 
-    const fpsTooLow = expectedFps >= 50 && t.out_fps < expectedFps * 0.78;
-    const dropsTooHigh = recentDrops >= 18;
+    const fpsTooLow = expectedFps >= 50 && t.out_fps < expectedFps * 0.76;
+    const dropsTooHigh = recentDrops >= 24;
 
     if (fpsTooLow || dropsTooHigh) {
       frameGuardLowStreak += 1;
@@ -431,7 +441,7 @@ export const useAppStore = defineStore("app", () => {
       frameGuardLowStreak = Math.max(0, frameGuardLowStreak - 1);
     }
 
-    if (frameGuardLowStreak >= 6) {
+    if (frameGuardLowStreak >= 8) {
       frameGuardWarnedKey = sessionKey;
       const next = nextDowngradeEngine(eng);
       const curShort = ENGINE_OPTIONS.find((o) => o.id === eng)?.short || eng;
@@ -583,6 +593,9 @@ export const useAppStore = defineStore("app", () => {
         } else if (msg.type === "player.state") {
           playerState.value = msg.data.state;
           statusMessage.value = msg.data.message || "";
+          if (msg.data.state !== "playing") {
+            resetFrameGuard();
+          }
           if (["idle", "offline", "error"].includes(msg.data.state)) {
             isRecording.value = false;
             recordingPath.value = "";
@@ -671,10 +684,14 @@ export const useAppStore = defineStore("app", () => {
       }
     } else if (action === "sync_player") {
       try {
+        resetFrameGuard();
         config.value = await api.getConfig();
         const st = await api.getPlayerStatus();
         if (st.selected_quality) selectedQuality.value = st.selected_quality;
-        if (st.engine?.engine) config.value.engine = st.engine;
+        if (st.engine?.engine) {
+          config.value.engine = st.engine;
+          frameGuardLastEngine = st.engine.engine;
+        }
         if (currentRoom.value && st.stream_lines?.length) {
           currentRoom.value.stream_lines = st.stream_lines;
         }

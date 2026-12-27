@@ -164,57 +164,8 @@ else:
 
     def run_rife(src_clip):
         if Backend == "trt":
-            from k7sfunc._external import vsmlrt
-            if fps_in > 35:
-                w_in, h_in = src_clip.width, src_clip.height
-                colorlv = getattr(src_clip.get_frame(0).props, "_ColorRange", 0)
-                fmt_in = src_clip.format.id
-
-                tile_size = 64
-                w_tmp = math.ceil(w_in / tile_size) * tile_size - w_in
-                h_tmp = math.ceil(h_in / tile_size) * tile_size - h_in
-
-                cut0 = SCENE_DETECT(input=src_clip, sc_mode=Sc_Mode)
-                cut1 = core.resize.Bilinear(clip=cut0, format=vs.RGBH, matrix_in_s="709")
-                if w_tmp + h_tmp > 0:
-                    cut1 = core.std.AddBorders(clip=cut1, right=w_tmp, bottom=h_tmp)
-
-                fin = vsmlrt.RIFE(
-                    clip=cut1,
-                    multi=fractions.Fraction(Fps_Num, Fps_Den),
-                    scale=0.5,
-                    model=Model,
-                    ensemble=False,
-                    _implementation=1,
-                    video_player=True,
-                    backend=vsmlrt.BackendV2.TRT(
-                        num_streams=Gpu_T,
-                        int8=False,
-                        fp16=True,
-                        output_format=1,
-                        workspace=None if Ws_Size < 128 else Ws_Size,
-                        use_cuda_graph=True,
-                        use_cublas=False,
-                        use_cudnn=False,
-                        static_shape=True,
-                        min_shapes=[0, 0],
-                        opt_shapes=None,
-                        max_shapes=None,
-                        device_id=Gpu,
-                        short_path=True,
-                    ),
-                )
-
-                if w_tmp + h_tmp > 0:
-                    fin = core.std.Crop(clip=fin, right=w_tmp, bottom=h_tmp)
-
-                return core.resize.Bilinear(
-                    clip=fin,
-                    format=fmt_in,
-                    matrix_s="709",
-                    range=1 if colorlv == 0 else None,
-                )
-
+            # 直接调用 k7f.RIFE_NV（完整兼容 rife_v4.26 与 rife_v4.6 的动态/静态 TensorRT 引擎参数，
+            # 规避手动传 scale=0.5 + _implementation=1 给 model=426 抛出 "not supported" 的问题）
             return k7f.RIFE_NV(
                 src_clip,
                 model=Model,
@@ -344,6 +295,8 @@ else:
             interp = rife_out.std.SelectEvery(cycle=2, offsets=1)
 
         even_orig = core.std.CopyFrameProps(_fit_len(clip, even.num_frames), even)
+        if even.fps_num > 0 and even.fps_den > 0:
+            even_orig = core.std.AssumeFPS(even_orig, src=even)
 
         if can_lock:
             odd_len = interp.num_frames
@@ -365,8 +318,12 @@ else:
                 core.std.ShufflePlanes([fixed_y, fixed_u, fixed_v], [0, 0, 0], vs.YUV),
                 interp,
             )
+            if even.fps_num > 0 and even.fps_den > 0:
+                fixed_odd = core.std.AssumeFPS(fixed_odd, src=even)
             clip = core.std.Interleave([even_orig, fixed_odd])
         else:
+            if even.fps_num > 0 and even.fps_den > 0:
+                interp = core.std.AssumeFPS(interp, src=even)
             clip = core.std.Interleave([even_orig, interp])
     else:
         clip = run_rife(clip)

@@ -44,16 +44,20 @@ const resolutionText = computed(() => {
 
 const decodePipelineText = computed(() => {
   const be = String(tel.value.gpu_backend || "").toLowerCase();
-  if (be === "trt") return "CPU 解码 + TensorRT GPU 光流";
-  if (be === "dml") return "CPU 解码 + DirectML GPU 光流";
-  if (be === "vulkan") return "CPU 解码 + Vulkan GPU 光流";
-  if (be === "svp") return "CPU 解码 + SVPflow OpenCL 光流";
-  if (be === "mvt") return "CPU 解码 + MVTools 通用光流";
+  const decLabel =
+    tel.value.hwdec && tel.value.hwdec !== "no"
+      ? `硬解 (${tel.value.hwdec})`
+      : "CPU 解码";
+  if (be === "trt") return `${decLabel} + TensorRT GPU 光流`;
+  if (be === "dml") return `${decLabel} + DirectML GPU 光流`;
+  if (be === "vulkan") return `${decLabel} + Vulkan GPU 光流`;
+  if (be === "svp") return `${decLabel} + SVPflow OpenCL 光流`;
+  if (be === "mvt") return `${decLabel} + MVTools 高精光流`;
   if (be === "vsr" || tel.value.engine === "vsr") {
     return "D3D11 硬解 + NVIDIA RTX VSR";
   }
   if (["drba", "drba_lite", "rife"].includes(String(tel.value.engine))) {
-    return "CPU 解码 + AI 光流补帧";
+    return `${decLabel} + AI 光流补帧`;
   }
   return tel.value.hwdec && tel.value.hwdec !== "no" ? `硬解 (${tel.value.hwdec})` : "软件解码";
 });

@@ -14,7 +14,10 @@ import {
   TvMinimal,
   ChevronUp,
   Check,
+  HelpCircle,
   Lock,
+  Sparkles,
+  X,
 } from "lucide-vue-next";
 import { api, tauriBridge, waitForBackend } from "../api/client";
 import { initThemeSync } from "../composables/useTheme";
@@ -52,10 +55,56 @@ const selectedQuality = ref("best");
 const selectedEngine = ref<EngineType>("drba");
 const selectedAspect = ref<AspectMode>("auto");
 const engineAvail = ref<EngineAvailability[]>([]);
+const gpuSummary = ref("");
 const activeMenu = ref<HudMenu>(null);
+const engineGuideHovered = ref(false);
+const engineGuidePinned = ref(false);
+const hoveredEngineId = ref<EngineType | null>(null);
 const inWindowFs = ref(false);
 const popoverLeftPx = ref(0);
 const popoverWidthPx = ref(220);
+let guideLeaveTimer: number | null = null;
+
+const showEngineGuide = computed(
+  () => activeMenu.value === "engine" && (engineGuideHovered.value || engineGuidePinned.value)
+);
+
+const guideLeftPx = computed(() => {
+  const rootW = hudRootRef.value?.clientWidth || 1200;
+  const guideW = 342;
+  const rightCandidate = popoverLeftPx.value + popoverWidthPx.value + 8;
+  if (rightCandidate + guideW <= rootW - 8) {
+    return rightCandidate;
+  }
+  return Math.max(8, popoverLeftPx.value - guideW - 8);
+});
+
+function openGuideOnHover() {
+  if (guideLeaveTimer) {
+    window.clearTimeout(guideLeaveTimer);
+    guideLeaveTimer = null;
+  }
+  engineGuideHovered.value = true;
+}
+
+function scheduleGuideClose() {
+  if (engineGuidePinned.value) return;
+  if (guideLeaveTimer) window.clearTimeout(guideLeaveTimer);
+  guideLeaveTimer = window.setTimeout(() => {
+    engineGuideHovered.value = false;
+  }, 180);
+}
+
+function toggleGuidePin() {
+  if (guideLeaveTimer) {
+    window.clearTimeout(guideLeaveTimer);
+    guideLeaveTimer = null;
+  }
+  engineGuidePinned.value = !engineGuidePinned.value;
+  if (!engineGuidePinned.value) {
+    engineGuideHovered.value = false;
+  }
+}
 
 let fullCfg: AppConfig | null = null;
 let dmDebounce: number | null = null;
@@ -84,7 +133,9 @@ const visibleEngines = computed(() => {
     return {
       ...opt,
       available: m ? m.available : true,
+      recommended: m ? m.recommended : false,
       backend_label: m ? m.backend_label : "",
+      reason: m ? m.reason : "",
     };
   });
 });
@@ -122,6 +173,10 @@ async function syncStatus() {
     if (!engineAvail.value.length) {
       api.getDoctor().then((d) => {
         engineAvail.value = d.available_engines || [];
+        gpuSummary.value = [
+          d.gpu_name,
+          d.display_hz ? `${d.display_hz}Hz` : "",
+        ].filter(Boolean).join(" · ");
       }).catch(() => {});
     }
   } catch {
@@ -201,6 +256,9 @@ function toggleMenu(menu: Exclude<HudMenu, null>, ev: MouseEvent) {
 }
 
 function closeMenu() {
+  engineGuideHovered.value = false;
+  engineGuidePinned.value = false;
+  hoveredEngineId.value = null;
   if (activeMenu.value !== null) {
     activeMenu.value = null;
     tauriBridge.setHudExpanded(false);
@@ -382,9 +440,24 @@ async function enterWindowFullscreen() {
       </div>
 
       <div v-else-if="activeMenu === 'engine'" class="p-1.5 space-y-0.5">
-        <div class="px-2.5 py-1 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+        <div class="px-2.5 py-1 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
           <span>补帧 / 超分模式</span>
-          <span class="text-[10px]">按显卡自由切换</span>
+          <button
+            type="button"
+            title="悬停或点击查看各模式详细选型说明"
+            class="px-1.5 py-0.5 rounded-md border flex items-center gap-1 text-[10px] transition-colors cursor-pointer"
+            :class="
+              showEngineGuide
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)] font-medium'
+                : 'bg-[var(--bg-surface-alt)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            "
+            @mouseenter="openGuideOnHover"
+            @mouseleave="scheduleGuideClose"
+            @click.stop="toggleGuidePin"
+          >
+            <HelpCircle class="w-3 h-3 shrink-0" />
+            <span>模式说明</span>
+          </button>
         </div>
         <button
           v-for="opt in visibleEngines"
@@ -399,11 +472,19 @@ async function enterWindowFullscreen() {
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer'
                 : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
           "
+          @mouseenter="hoveredEngineId = opt.id"
+          @mouseleave="hoveredEngineId = null"
           @click="opt.available && chooseEngine(opt.id)"
         >
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-medium truncate">{{ opt.name }}</span>
+              <span
+                v-if="opt.recommended"
+                class="text-[9.5px] font-medium px-1.5 py-[1px] rounded-full bg-amber-500/15 text-amber-500 shrink-0"
+              >
+                推荐
+              </span>
               <span v-if="opt.backend_label" class="text-[9.5px] font-mono-tech opacity-65 shrink-0">
                 {{ opt.backend_label }}
               </span>
@@ -542,6 +623,81 @@ async function enterWindowFullscreen() {
             />
             <span class="font-mono-tech text-[var(--text-primary)] w-6 text-right">{{ dmOutline.toFixed(1) }}</span>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全屏 / 窗口全屏下隔壁弹出的补帧/超分模式详细说明卡片 -->
+    <div
+      v-if="showEngineGuide"
+      class="popover-enter absolute bottom-[66px] max-h-[285px] overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl border border-[var(--border-subtle)] p-3 text-[11.5px] text-[var(--text-primary)] space-y-2 z-30"
+      :style="{
+        left: `${guideLeftPx}px`,
+        width: '342px',
+        boxShadow: 'var(--menu-shadow)',
+      }"
+      @mouseenter="openGuideOnHover"
+      @mouseleave="scheduleGuideClose"
+    >
+      <div class="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-primary)]">
+            <Sparkles class="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+            <span>补帧与超分模式详解</span>
+          </div>
+          <div v-if="gpuSummary" class="text-[10px] font-mono-tech text-[var(--text-muted)] mt-0.5 truncate">
+            {{ gpuSummary }}
+          </div>
+        </div>
+        <button
+          type="button"
+          title="关闭说明"
+          class="w-5 h-5 rounded-md hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 cursor-pointer"
+          @click="
+            engineGuidePinned = false;
+            engineGuideHovered = false;
+          "
+        >
+          <X class="w-3 h-3" />
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div
+          v-for="opt in visibleEngines"
+          :key="`fs-guide-${opt.id}`"
+          class="p-2.5 rounded-xl border transition-colors"
+          :class="
+            hoveredEngineId === opt.id || selectedEngine === opt.id
+              ? 'bg-[var(--accent-soft)]/70 border-[var(--accent)]/45'
+              : 'bg-[var(--bg-surface)]/80 border-[var(--border-subtle)]'
+          "
+        >
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-semibold text-[11.5px] text-[var(--text-primary)] truncate">
+                {{ opt.name }}
+              </span>
+              <span
+                v-if="opt.recommended"
+                class="text-[9.5px] px-1.5 py-[1px] rounded-full bg-amber-500/15 text-amber-500 font-medium shrink-0"
+              >
+                本机推荐
+              </span>
+            </div>
+            <span
+              v-if="opt.backend_label"
+              class="text-[9.5px] font-mono-tech text-[var(--text-muted)] shrink-0"
+            >
+              {{ opt.backend_label }}
+            </span>
+          </div>
+          <div class="text-[10.5px] font-medium text-[var(--accent)] mt-0.5">
+            {{ opt.bestFor }}
+          </div>
+          <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
+            {{ opt.desc }}
+          </p>
         </div>
       </div>
     </div>

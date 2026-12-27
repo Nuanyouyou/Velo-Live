@@ -4,6 +4,19 @@
 
 ---
 
+## [2026-12-28] — PC `v2.3.6` — 修复 RIFE/MVT 补帧、RTX VSR 紫屏、掉帧误报并新增直播间模式详解浮层
+
+### Windows PC 桌面端（`v2.3.6`）
+- **修复 `MVT 120` 与 `RIFE 120` 在直播流下未触发补帧（仍 60fps）的 Bug**：
+  - `mvt_live.vpy`：`MVT_MQ` 输出 CFR 帧率与 mpv 直播流 VFR（`fps=0/1`）在 `Interleave` 时冲突，三套 `.vpy` 脚本统一加入 `if even.fps_num > 0 and even.fps_den > 0: AssumeFPS(..., src=even)` 安全对齐守卫；
+  - `rife_live.vpy`：移除与 `rife_v4.26` 不兼容的手动 `vsmlrt.RIFE(scale=0.5, _implementation=1)` 路径，统一走官方 `k7f.RIFE_NV`；
+  - 经 1440p60 虎牙真流实机 `mpv.exe` 验收：`DRBA 120`（`120.8fps`）、`DRBA 轻量`（`120.0fps`）、`RIFE 120`（`119.9fps`）、`MVT 120`（`120.0fps`）全部满帧生效。
+- **彻底修复 `NVIDIA RTX VSR` 紫屏 Bug（`mpv.rs`）**：将 `d3d11vpp` 输出格式由 `:format=bgra` 修正为 `:format=nv12`，根治现代 `mpv`（`gpu-next`/D3D11）下 `CreateShaderResourceView` 报 `0x80070057` 引发的纯紫屏，实机验证 `NVIDIA RTX Super Resolution enabled.` 且输出真实无紫屏 `3414×1920` 画面。
+- **修复「算力负载偏高」误报并修正画质监控解码管线文案（`app.ts` / `StatsMonitorView.vue`）**：在 `sync_player`、`player.state != 'playing'` 及引擎变更时自动重置 14s 预热与 8s 滑动检测窗口，彻底消除通过底部选单切换引擎引发的误报；画质监控准确展示 `硬解 (d3d11va-copy)` 状态。
+- **新增直播间补帧选单「? 模式说明」侧边详解浮层（`BarPopoverView.vue` / `FullscreenHudView.vue` / `hud.rs`）**：普通窗口、窗口全屏与全屏模式下的补帧选单右上角均新增「模式说明」按钮，悬停即可预览、点击可固定在隔壁弹出与偏好设置同款的各模式详细选型说明与本机 GPU 推荐徽标。
+
+---
+
 ## [2026-12-28] — PC `v2.3.5` — 多显卡自适应高画质补帧全面升级与运行期掉帧守护
 
 ### Windows PC 桌面端（`v2.3.5`）

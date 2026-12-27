@@ -3,16 +3,16 @@
   "updated_at": "2026-12-28",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.5",
-    "tag": "v2.3.5",
+    "version": "2.3.6",
+    "tag": "v2.3.6",
     "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.5",
-    "setup_name": "Velo-Live-2.3.5-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.5/Velo-Live-2.3.5-win-x64-setup.exe",
-    "size_bytes": 4510012,
-    "portable_name": "Velo-Live-2.3.5-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.5/Velo-Live-2.3.5-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.5）\n- 多显卡精细分级与原生 DXGI 物理索引：精准区分高阶 RTX（TensorRT 满血 1080p 120fps）、中端 RTX、AMD/Intel 独显与 GTX 1650 等无 Tensor Core 入门卡，双显卡本不再误走核显。\n- DirectML 创新升级「全分辨率原画偶数帧 + 自适应缩放 AI 奇数帧」混合高画质管线：所有偶数帧与静态文字/HUD 保持 100% 原生 1080p 锐度，同时性能翻倍（核显 780M 实测由 48fps 跃升至 152fps+），GTX 1650 等入门卡切至 DRBA 轻量也能流畅补帧。\n- MVTools 升级至 MVT_MQ 半像素高精光流 + 清晰原帧静态锁（445fps 稳帧 120Hz、零画质压缩），成为 GTX 1650 / 入门独显 / 核显默认高画质补帧方案。\n- 启用 mpv 官方推荐 auto-copy 硬解回拷、60Hz/75Hz 显示器观看 60fps 直播智能原画直出护栏（30fps 仍补至 60fps），并新增运行期实时掉帧守护与一键流畅降档提醒。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.6",
+    "setup_name": "Velo-Live-2.3.6-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.6/Velo-Live-2.3.6-win-x64-setup.exe",
+    "size_bytes": 4506311,
+    "portable_name": "Velo-Live-2.3.6-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.6/Velo-Live-2.3.6-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.6）\n- 修复 RIFE 120 与 MVT 120 在直播流下未生效（仍为 60fps）的问题：补齐 VFR/CFR 帧率对齐安全守卫并改用官方 k7f.RIFE_NV 管线，全部 4 套补帧模式（DRBA 120 / DRBA 轻量 / RIFE 120 / MVT 120）在 1440p60 实机真流下均稳跑 120fps。\n- 彻底修复 NVIDIA RTX VSR 超分紫屏问题：将 d3d11vpp 输出格式由 format=bgra 修正为 format=nv12，消除 D3D11 0x80070057 纹理映射失败，恢复真实 3414×1920 硬件超分画面。\n- 修复从直播间底栏切换补帧模式时未重置预热计时导致的「算力负载偏高」误报，并同步修正画质监控面板的硬解管线文案。\n- 直播间补帧模式选单新增「? 模式说明」按钮（普通窗口与全屏/窗口全屏同步支持）：鼠标悬停或点击即可在隔壁弹出与偏好设置同款的补帧/超分模式详细介绍与本机推荐卡片。"
   },
   "android": {
     "version": "1.5.2",

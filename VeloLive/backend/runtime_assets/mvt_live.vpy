@@ -112,6 +112,8 @@ else:
         out_clip = run_interp(clip)
         even = out_clip.std.SelectEvery(cycle=2, offsets=0)
         even_orig = core.std.CopyFrameProps(_fit_len(clip, even.num_frames), even)
+        if even.fps_num > 0 and even.fps_den > 0:
+            even_orig = core.std.AssumeFPS(even_orig, src=even)
         interp = out_clip.std.SelectEvery(cycle=2, offsets=1)
 
         odd_len = interp.num_frames
@@ -134,6 +136,8 @@ else:
             core.std.ShufflePlanes([fixed_y, fixed_u, fixed_v], [0, 0, 0], vs.YUV),
             interp,
         )
+        if even.fps_num > 0 and even.fps_den > 0:
+            fixed_odd = core.std.AssumeFPS(fixed_odd, src=even)
         clip = core.std.Interleave([even_orig, fixed_odd])
     else:
         clip = run_interp(clip)

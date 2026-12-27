@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
-import { Check, Lock, Volume2, VolumeX } from "lucide-vue-next";
+import { Check, HelpCircle, Lock, Sparkles, Volume2, VolumeX, X } from "lucide-vue-next";
 import { api, tauriBridge, waitForBackend } from "../api/client";
 import { initThemeSync } from "../composables/useTheme";
 import {
@@ -43,8 +43,17 @@ const selectedQuality = ref("best");
 const selectedEngine = ref<EngineType>("drba");
 const selectedAspect = ref<AspectMode>("auto");
 const engineAvail = ref<EngineAvailability[]>([]);
+const gpuSummary = ref("");
+const engineGuideHovered = ref(false);
+const engineGuidePinned = ref(false);
+const hoveredEngineId = ref<EngineType | null>(null);
 const volume = ref(100);
 const muted = ref(false);
+let guideLeaveTimer: number | null = null;
+
+const showEngineGuide = computed(
+  () => kind.value === "engine" && (engineGuideHovered.value || engineGuidePinned.value)
+);
 
 const visibleEngines = computed(() => {
   const byId = new Map(engineAvail.value.map((a) => [a.id, a]));
@@ -59,10 +68,54 @@ const visibleEngines = computed(() => {
     return {
       ...opt,
       available: m ? m.available : true,
+      recommended: m ? m.recommended : false,
       backend_label: m ? m.backend_label : "",
+      reason: m ? m.reason : "",
     };
   });
 });
+
+function calcEnginePopoverHeight(): number {
+  const rows = Math.max(1, visibleEngines.value.length);
+  return Math.min(410, 44 + rows * 52);
+}
+
+watch(showEngineGuide, (open) => {
+  if (kind.value !== "engine") return;
+  const baseH = calcEnginePopoverHeight();
+  if (open) {
+    tauriBridge.resizeBarPopover(682, Math.max(baseH, 428));
+  } else {
+    tauriBridge.resizeBarPopover(326, baseH);
+  }
+});
+
+function openGuideOnHover() {
+  if (guideLeaveTimer) {
+    window.clearTimeout(guideLeaveTimer);
+    guideLeaveTimer = null;
+  }
+  engineGuideHovered.value = true;
+}
+
+function scheduleGuideClose() {
+  if (engineGuidePinned.value) return;
+  if (guideLeaveTimer) window.clearTimeout(guideLeaveTimer);
+  guideLeaveTimer = window.setTimeout(() => {
+    engineGuideHovered.value = false;
+  }, 180);
+}
+
+function toggleGuidePin() {
+  if (guideLeaveTimer) {
+    window.clearTimeout(guideLeaveTimer);
+    guideLeaveTimer = null;
+  }
+  engineGuidePinned.value = !engineGuidePinned.value;
+  if (!engineGuidePinned.value) {
+    engineGuideHovered.value = false;
+  }
+}
 
 let fullCfg: AppConfig | null = null;
 let volDebounce: number | null = null;
@@ -88,6 +141,10 @@ async function syncState() {
     if (!engineAvail.value.length) {
       api.getDoctor().then((d) => {
         engineAvail.value = d.available_engines || [];
+        gpuSummary.value = [
+          d.gpu_name,
+          d.display_hz ? `${d.display_hz}Hz` : "",
+        ].filter(Boolean).join(" · ");
       }).catch(() => {});
     }
   } catch {
@@ -105,6 +162,9 @@ onMounted(async () => {
       if (initialKind) parsePopoverKind(initialKind);
       await listen<string>("velo://bar-popover-opened", (ev) => {
         parsePopoverKind(ev.payload || "quality");
+        engineGuideHovered.value = false;
+        engineGuidePinned.value = false;
+        hoveredEngineId.value = null;
         openSeq.value += 1;
         if (kind.value !== "search-platform") {
           syncState();
@@ -250,7 +310,156 @@ async function toggleMute() {
       </button>
     </div>
 
-    <!-- 线路 / 画质 / 补帧 / 画面比例 统一向上浮出菜单 -->
+    <!-- 补帧 / 超分模式：主选单 + 悬停/点击右侧详解浮层 -->
+    <div
+      v-else-if="kind === 'engine'"
+      :key="`engine-${openSeq}`"
+      class="w-full max-h-full flex flex-row items-end gap-2"
+    >
+      <div
+        role="menu"
+        class="popover-enter w-[314px] shrink-0 max-h-full overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl p-1.5 text-[12px] text-[var(--text-primary)] space-y-0.5"
+        style="box-shadow: var(--menu-shadow);"
+      >
+        <div class="px-2.5 py-1 flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-muted)]">
+          <span>补帧 / 超分模式</span>
+          <button
+            type="button"
+            title="悬停或点击查看各模式详细选型说明"
+            class="px-1.5 py-0.5 rounded-md border flex items-center gap-1 text-[10px] transition-colors cursor-pointer"
+            :class="
+              showEngineGuide
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)] font-medium'
+                : 'bg-[var(--bg-surface-alt)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+            "
+            @mouseenter="openGuideOnHover"
+            @mouseleave="scheduleGuideClose"
+            @click.stop="toggleGuidePin"
+          >
+            <HelpCircle class="w-3 h-3 shrink-0" />
+            <span>模式说明</span>
+          </button>
+        </div>
+
+        <button
+          v-for="opt in visibleEngines"
+          :key="opt.id"
+          type="button"
+          role="menuitemradio"
+          :disabled="!opt.available"
+          :aria-checked="selectedEngine === opt.id"
+          class="w-full px-2.5 py-2 rounded-xl flex items-start justify-between text-left transition-colors gap-2"
+          :class="
+            !opt.available
+              ? 'opacity-45 cursor-not-allowed text-[var(--text-muted)]'
+              : selectedEngine === opt.id
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer'
+                : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
+          "
+          @mouseenter="hoveredEngineId = opt.id"
+          @mouseleave="hoveredEngineId = null"
+          @click="opt.available && chooseEngine(opt.id)"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-medium truncate">{{ opt.name }}</span>
+              <span
+                v-if="opt.recommended"
+                class="text-[9.5px] font-medium px-1.5 py-[1px] rounded-full bg-amber-500/15 text-amber-500 shrink-0"
+              >
+                推荐
+              </span>
+              <span
+                v-if="opt.backend_label"
+                class="text-[9.5px] font-mono-tech px-1.5 py-[1px] rounded bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] shrink-0"
+              >
+                {{ opt.backend_label }}
+              </span>
+            </div>
+            <div class="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2">
+              {{ opt.summary }}
+            </div>
+          </div>
+          <Check v-if="selectedEngine === opt.id" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        </button>
+      </div>
+
+      <!-- 隔壁弹出的详细介绍面板（风格与偏好设置一致，不遮挡原选单） -->
+      <div
+        v-if="showEngineGuide"
+        class="popover-enter w-[346px] shrink-0 max-h-full overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl border border-[var(--border-subtle)] p-3 text-[11.5px] text-[var(--text-primary)] space-y-2"
+        style="box-shadow: var(--menu-shadow);"
+        @mouseenter="openGuideOnHover"
+        @mouseleave="scheduleGuideClose"
+      >
+        <div class="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-primary)]">
+              <Sparkles class="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span>补帧与超分模式详解</span>
+            </div>
+            <div v-if="gpuSummary" class="text-[10px] font-mono-tech text-[var(--text-muted)] mt-0.5 truncate">
+              {{ gpuSummary }}
+            </div>
+          </div>
+          <button
+            type="button"
+            title="关闭说明"
+            class="w-5 h-5 rounded-md hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 cursor-pointer"
+            @click="
+              engineGuidePinned = false;
+              engineGuideHovered = false;
+            "
+          >
+            <X class="w-3 h-3" />
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div
+            v-for="opt in visibleEngines"
+            :key="`guide-${opt.id}`"
+            class="p-2.5 rounded-xl border transition-colors"
+            :class="
+              hoveredEngineId === opt.id || selectedEngine === opt.id
+                ? 'bg-[var(--accent-soft)]/70 border-[var(--accent)]/45'
+                : 'bg-[var(--bg-surface)]/80 border-[var(--border-subtle)]'
+            "
+          >
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-[11.5px] text-[var(--text-primary)] truncate">
+                  {{ opt.name }}
+                </span>
+                <span
+                  v-if="opt.recommended"
+                  class="text-[9.5px] px-1.5 py-[1px] rounded-full bg-amber-500/15 text-amber-500 font-medium shrink-0"
+                >
+                  本机推荐
+                </span>
+              </div>
+              <span
+                v-if="opt.backend_label"
+                class="text-[9.5px] font-mono-tech text-[var(--text-muted)] shrink-0"
+              >
+                {{ opt.backend_label }}
+              </span>
+            </div>
+            <div class="text-[10.5px] font-medium text-[var(--accent)] mt-0.5">
+              {{ opt.bestFor }}
+            </div>
+            <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
+              {{ opt.desc }}
+            </p>
+            <div v-if="!opt.available && opt.reason" class="text-[10px] text-amber-500 mt-1">
+              {{ opt.reason }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 线路 / 画质 / 画面比例 / 搜索平台 统一浮出菜单 -->
     <div
       v-else
       :key="`${kind}-${openSeq}`"
@@ -327,46 +536,6 @@ async function toggleMute() {
           <span class="whitespace-nowrap">{{ opt.label }}</span>
           <Check v-if="selectedQuality === opt.code" class="w-3.5 h-3.5 shrink-0" />
           <Lock v-else-if="opt.requires_auth" class="w-3 h-3 text-amber-400 shrink-0" />
-        </button>
-      </template>
-
-      <template v-else-if="kind === 'engine'">
-        <div class="px-2.5 py-1 flex items-center justify-between text-[10.5px] text-[var(--text-muted)]">
-          <span>补帧 / 超分模式</span>
-          <span>选不懂就选推荐或原画</span>
-        </div>
-        <button
-          v-for="opt in visibleEngines"
-          :key="opt.id"
-          type="button"
-          role="menuitemradio"
-          :disabled="!opt.available"
-          :aria-checked="selectedEngine === opt.id"
-          class="w-full px-2.5 py-2 rounded-xl flex items-start justify-between text-left transition-colors gap-2"
-          :class="
-            !opt.available
-              ? 'opacity-45 cursor-not-allowed text-[var(--text-muted)]'
-              : selectedEngine === opt.id
-                ? 'bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer'
-                : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
-          "
-          @click="opt.available && chooseEngine(opt.id)"
-        >
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <span class="font-medium truncate">{{ opt.name }}</span>
-              <span
-                v-if="opt.backend_label"
-                class="text-[9.5px] font-mono-tech px-1.5 py-[1px] rounded bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] shrink-0"
-              >
-                {{ opt.backend_label }}
-              </span>
-            </div>
-            <div class="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2">
-              {{ opt.summary }}
-            </div>
-          </div>
-          <Check v-if="selectedEngine === opt.id" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
         </button>
       </template>
 
