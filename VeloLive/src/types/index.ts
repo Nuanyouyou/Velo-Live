@@ -1,6 +1,6 @@
 export const APP_META = {
   name: "流帧直播 · Velo Live",
-  version: "2.3.3",
+  version: "2.3.4",
   build: "2026.12.27",
   channel: "Stable · Windows x64",
   arch: "Tauri v2 · Pure Rust · Vue 3",
@@ -99,6 +99,7 @@ export interface AppConfig {
   bilibili_cookie: string;
   douyu_cookie: string;
   record_dir?: string;
+  ignored_update_version?: string;
   setup_completed?: boolean;
   danmaku: DanmakuConfig;
   visual: VisualConfig;
@@ -465,3 +466,30 @@ export const ASPECT_OPTIONS: Array<{
   { id: "16:9", short: "16:9", label: "强制 16:9", desc: "按标准 16:9 宽屏比例显示" },
   { id: "4:3", short: "4:3", label: "强制 4:3", desc: "按经典 4:3 比例显示" },
 ];
+
+export interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  has_update: boolean;
+  tag: string;
+  published_at: string;
+  release_url: string;
+  asset_name: string;
+  download_url: string;
+  size_bytes: number;
+  notes: string;
+  source: string;
+}
+
+export interface UpdateDownloadProgress {
+  stage: "idle" | "probing" | "downloading" | "ready" | "installing" | "error" | "cancelled";
+  version: string;
+  percent: number;
+  downloaded_bytes: number;
+  total_bytes: number;
+  speed_mbps: number;
+  node_name: string;
+  file_path: string;
+  message: string;
+  error: string;
+}

@@ -17,6 +17,7 @@ import CloseDialogView from "./views/CloseDialogView.vue";
 import BarPopoverView from "./views/BarPopoverView.vue";
 import AuthDialogView from "./views/AuthDialogView.vue";
 import SetupWizardModal from "./components/SetupWizardModal.vue";
+import UpdateModal from "./components/UpdateModal.vue";
 
 initThemeSync();
 
@@ -153,6 +154,7 @@ onBeforeUnmount(() => {
     </div>
 
     <SetupWizardModal />
+    <UpdateModal />
 
     <!-- 直播间模式下停靠在顶部 54px 房头条安全区，绝不被 MPV Win32 原生视频窗口遮挡 -->
     <Transition name="toast-pop">

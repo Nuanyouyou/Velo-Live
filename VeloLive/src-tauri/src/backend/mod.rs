@@ -12,6 +12,7 @@ pub mod mpv;
 pub mod relay;
 pub mod store;
 pub mod tars;
+pub mod updater;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -44,6 +45,7 @@ use self::models::{
 use self::mpv::MpvController;
 use self::relay::{RelaySession, RelayUpstream, StreamRelayHub};
 use self::store::LocalStore;
+use self::updater::{StartUpdateDownloadRequest, UpdateManager};
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +97,7 @@ struct EngineContext {
     relay: StreamRelayHub,
     mpv: MpvController,
     installer: Arc<InstallerManager>,
+    updater: Arc<UpdateManager>,
     ws_tx: broadcast::Sender<String>,
     dm_seq: AtomicU64,
     session: Mutex<SessionRuntime>,
@@ -574,6 +577,7 @@ impl EmbeddedBackendState {
             relay: StreamRelayHub::new(),
             mpv: MpvController::new(),
             installer: Arc::new(InstallerManager::new()),
+            updater: Arc::new(UpdateManager::new()),
             ws_tx,
             dm_seq: AtomicU64::new(0),
             session: Mutex::new(SessionRuntime {
@@ -689,6 +693,11 @@ fn build_router(ctx: Arc<EngineContext>) -> Router {
         .route("/api/setup/install", post(api_setup_install))
         .route("/api/setup/cancel", post(api_setup_cancel))
         .route("/api/setup/link", post(api_setup_link))
+        .route("/api/update/check", get(api_update_check))
+        .route("/api/update/download", post(api_update_download))
+        .route("/api/update/status", get(api_update_status))
+        .route("/api/update/cancel", post(api_update_cancel))
+        .route("/api/update/install", post(api_update_install))
         .route("/api/auth/bilibili/status", get(api_bili_auth_status))
         .route("/api/auth/bilibili/qr", get(api_bili_qr_generate))
         .route("/api/auth/bilibili/poll", get(api_bili_qr_poll))
@@ -722,10 +731,53 @@ fn build_router(ctx: Arc<EngineContext>) -> Router {
 async fn api_health(State(ctx): State<Arc<EngineContext>>) -> Json<Value> {
     Json(json!({
         "ok": true,
-        "version": "2.0.0",
+        "version": updater::CURRENT_PC_VERSION,
         "engine": "rust-native",
         "relay_port": ctx.port,
     }))
+}
+
+#[derive(Deserialize)]
+struct InstallUpdateRequest {
+    file_path: String,
+}
+
+async fn api_update_check(State(ctx): State<Arc<EngineContext>>) -> Response {
+    let http = ctx.http();
+    match updater::check_latest_pc_update(&http, updater::CURRENT_PC_VERSION).await {
+        Ok(info) => Json(info).into_response(),
+        Err(e) => json_err(StatusCode::BAD_GATEWAY, e),
+    }
+}
+
+async fn api_update_download(
+    State(ctx): State<Arc<EngineContext>>,
+    Json(req): Json<StartUpdateDownloadRequest>,
+) -> Response {
+    let http = ctx.http();
+    match ctx.updater.start_download(http, req) {
+        Ok(prog) => Json(prog).into_response(),
+        Err(e) => json_err(StatusCode::BAD_REQUEST, e),
+    }
+}
+
+async fn api_update_status(State(ctx): State<Arc<EngineContext>>) -> Json<updater::UpdateDownloadProgress> {
+    Json(ctx.updater.get_progress())
+}
+
+async fn api_update_cancel(State(ctx): State<Arc<EngineContext>>) -> Json<updater::UpdateDownloadProgress> {
+    ctx.updater.cancel();
+    Json(ctx.updater.get_progress())
+}
+
+async fn api_update_install(
+    State(ctx): State<Arc<EngineContext>>,
+    Json(req): Json<InstallUpdateRequest>,
+) -> Response {
+    match ctx.updater.launch_installer(&req.file_path) {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(e) => json_err(StatusCode::BAD_REQUEST, e),
+    }
 }
 
 async fn api_get_config(State(ctx): State<Arc<EngineContext>>) -> Json<AppConfig> {

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-27",
+  "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
+  "pc": {
+    "version": "2.3.4",
+    "tag": "v2.3.4",
+    "published_at": "2026-12-27",
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.4",
+    "setup_name": "Velo-Live-2.3.4-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.4/Velo-Live-2.3.4-win-x64-setup.exe",
+    "size_bytes": 4518617,
+    "portable_name": "Velo-Live-2.3.4-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.4/Velo-Live-2.3.4-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.4）\n- 新增应用内自动更新检测与弹窗提醒：启动自动静默检查新版本，亦可在「偏好设置 → 关于流帧直播」随时手动检查更新，清晰展示本次更新内容。\n- 支持「国内加速直下并安装」与「前往 GitHub 更新」双通道：下载前并发测速优选国内加速镜像（海外/香港自动优选 GitHub 官方直连），校验安装包后一键拉起安装向导并自动退出旧进程无缝升级。"
+  },
+  "android": {
+    "version": "1.5.2",
+    "version_code": 152,
+    "tag": "v2.3.4",
+    "published_at": "2026-12-27",
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.4",
+    "apk_name": "Velo-Live-1.5.2-android.apk",
+    "apk_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.4/Velo-Live-1.5.2-android.apk",
+    "size_bytes": 14076737,
+    "notes": "### Android 移动端（v1.5.2）\n- 新增应用内自动更新检测与更新内容弹窗：启动静默检查新版本，支持在「偏好设置 → 关于」随时手动检查更新。\n- 支持「国内加速直下更新」与「前往 GitHub 更新」双通道：多镜像并发测速自动择优，应用内实时显示下载进度与速度，校验正式签名 APK 后一键拉起系统安装器直接覆盖升级（保留全部关注与设置）。"
+  }
+}

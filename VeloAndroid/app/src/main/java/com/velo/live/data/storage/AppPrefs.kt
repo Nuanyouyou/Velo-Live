@@ -22,6 +22,7 @@ data class AppSettings(
     val danmakuOpacity: Float = 0.82f,       // 0.10f .. 1.00f
     val danmakuAreaRatio: Float = 0.40f,     // 0.25f | 0.40f | 0.50f | 1.00f
     val danmakuBlockKeywords: List<String> = emptyList(),
+    val ignoredUpdateVersion: String = "",
 )
 
 class AppPrefs(context: Context) {
@@ -43,6 +44,7 @@ class AppPrefs(context: Context) {
         danmakuOpacity = prefs.getFloat("danmaku_opacity", 0.82f).coerceIn(0.10f, 1.0f),
         danmakuAreaRatio = prefs.getFloat("danmaku_area", 0.40f).coerceIn(0.25f, 1.0f),
         danmakuBlockKeywords = parseBlockKeywords(prefs.getString("danmaku_block_keywords", null)),
+        ignoredUpdateVersion = prefs.getString("ignored_update_version", "") ?: "",
     )
 
     private fun parseBlockKeywords(raw: String?): List<String> {
@@ -78,6 +80,7 @@ class AppPrefs(context: Context) {
             .putFloat("danmaku_opacity", s.danmakuOpacity)
             .putFloat("danmaku_area", s.danmakuAreaRatio)
             .putString("danmaku_block_keywords", kwJson)
+            .putString("ignored_update_version", s.ignoredUpdateVersion.trim())
             .apply()
     }
 

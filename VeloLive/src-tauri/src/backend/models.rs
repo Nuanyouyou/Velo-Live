@@ -271,6 +271,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub record_dir: String,
     #[serde(default)]
+    pub ignored_update_version: String,
+    #[serde(default)]
     pub setup_completed: bool,
     #[serde(default)]
     pub danmaku: DanmakuConfig,
@@ -297,6 +299,7 @@ impl Default for AppConfig {
             bilibili_cookie: String::new(),
             douyu_cookie: String::new(),
             record_dir: String::new(),
+            ignored_update_version: String::new(),
             setup_completed: false,
             danmaku: DanmakuConfig::default(),
             visual: VisualConfig::default(),

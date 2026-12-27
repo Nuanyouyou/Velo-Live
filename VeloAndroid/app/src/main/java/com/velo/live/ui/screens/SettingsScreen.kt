@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
@@ -74,6 +75,9 @@ fun SettingsScreen(
     settings: AppSettings,
     onUpdateSettings: (AppSettings) -> Unit,
     onExportFavorites: () -> Unit,
+    checkingUpdate: Boolean = false,
+    availableUpdateVersion: String? = null,
+    onCheckUpdate: () -> Unit = {},
 ) {
     val c = LocalAtelierColors.current
     val ctx = LocalContext.current
@@ -680,22 +684,57 @@ fun SettingsScreen(
                         }
                     }
 
+                    Button(
+                        onClick = onCheckUpdate,
+                        enabled = !checkingUpdate,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentFg),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp),
+                    ) {
+                        if (checkingUpdate) {
+                            CircularProgressIndicator(
+                                color = c.accentFg,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text("正在检查更新…", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        } else {
+                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (!availableUpdateVersion.isNullOrBlank()) {
+                                    "发现新版本 v$availableUpdateVersion · 点击更新"
+                                } else {
+                                    "检查更新"
+                                },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Button(
+                        OutlinedButton(
                             onClick = { openBrowser("https://github.com/Nuanyouyou/Velo-Live") },
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentFg),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, c.borderSubtle),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(14.dp))
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = c.textPrimary, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("GitHub 主页", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Text("GitHub 主页", color = c.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = { openBrowser("https://github.com/Nuanyouyou/Velo-Live/issues") },

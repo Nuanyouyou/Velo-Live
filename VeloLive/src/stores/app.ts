@@ -22,6 +22,8 @@ import {
   type PlayerTelemetry,
   type RoomInfo,
   type SearchRoomResult,
+  type UpdateDownloadProgress,
+  type UpdateInfo,
 } from "../types";
 
 export const useAppStore = defineStore("app", () => {
@@ -137,6 +139,7 @@ export const useAppStore = defineStore("app", () => {
     bilibili_cookie: "",
     douyu_cookie: "",
     record_dir: "",
+    ignored_update_version: "",
     danmaku: {
       enabled: true,
       font_size: 34,
@@ -175,6 +178,138 @@ export const useAppStore = defineStore("app", () => {
   const favoritesLoading = ref(false);
   const doctor = ref<DoctorReport | null>(null);
   const doctorLoading = ref(false);
+
+  // 应用内自动更新状态（双源检测 + 国内镜像并发测速下载）
+  const updateModalOpen = ref(false);
+  const updateChecking = ref(false);
+  const updateInfo = ref<UpdateInfo | null>(null);
+  const updateProgress = ref<UpdateDownloadProgress>({
+    stage: "idle",
+    version: "",
+    percent: 0,
+    downloaded_bytes: 0,
+    total_bytes: 0,
+    speed_mbps: 0,
+    node_name: "",
+    file_path: "",
+    message: "",
+    error: "",
+  });
+  let updatePollTimer: number | null = null;
+
+  function stopUpdatePolling() {
+    if (updatePollTimer !== null) {
+      window.clearInterval(updatePollTimer);
+      updatePollTimer = null;
+    }
+  }
+
+  async function checkForUpdates(manual = false) {
+    if (updateChecking.value) return;
+    updateChecking.value = true;
+    try {
+      const info = await api.checkUpdate();
+      updateInfo.value = info;
+      if (info.has_update) {
+        const ignored = (config.value.ignored_update_version || "").trim();
+        if (!manual && ignored && ignored === info.latest_version) {
+          return;
+        }
+        if (manual) {
+          updateModalOpen.value = true;
+        } else if (activePage.value !== "live" && !setupWizardOpen.value) {
+          updateModalOpen.value = true;
+        } else {
+          showToast(`发现新版本 v${info.latest_version}`, 5600, {
+            label: "查看更新",
+            onClick: () => {
+              if (activePage.value === "live") {
+                setActivePage("settings");
+              }
+              updateModalOpen.value = true;
+            },
+          });
+        }
+      } else if (manual) {
+        showToast(`当前已是最新版本 v${info.current_version}`, 2600);
+      }
+    } catch (err) {
+      if (manual) {
+        showToast(
+          `检查更新失败：${err instanceof Error ? err.message : String(err)}`,
+          3600
+        );
+      }
+    } finally {
+      updateChecking.value = false;
+    }
+  }
+
+  async function ignoreCurrentUpdate() {
+    const ver = updateInfo.value?.latest_version?.trim();
+    updateModalOpen.value = false;
+    if (!ver) return;
+    try {
+      config.value = await api.saveConfig({
+        ...config.value,
+        ignored_update_version: ver,
+      });
+      showToast(`已忽略 v${ver} 更新提醒，下次发布新版将重新提醒`, 2800);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function startUpdateDownload(useMirror = true) {
+    const info = updateInfo.value;
+    if (!info) return;
+    try {
+      updateProgress.value = await api.startUpdateDownload({
+        version: info.latest_version,
+        asset_name: info.asset_name,
+        download_url: info.download_url,
+        size_bytes: info.size_bytes,
+        use_mirror: useMirror,
+      });
+      stopUpdatePolling();
+      updatePollTimer = window.setInterval(async () => {
+        try {
+          const st = await api.getUpdateStatus();
+          updateProgress.value = st;
+          if (["ready", "error", "cancelled", "idle"].includes(st.stage)) {
+            stopUpdatePolling();
+          }
+        } catch {
+          stopUpdatePolling();
+        }
+      }, 280);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "启动更新下载失败", 3200);
+    }
+  }
+
+  async function cancelUpdateDownload() {
+    stopUpdatePolling();
+    try {
+      updateProgress.value = await api.cancelUpdateDownload();
+    } catch {
+      // ignore
+    }
+  }
+
+  async function installDownloadedUpdate() {
+    const fp = updateProgress.value.file_path;
+    if (!fp) return;
+    try {
+      await api.installUpdate(fp);
+      showToast("已启动安装向导，正在退出旧版本完成升级...", 2500);
+      window.setTimeout(() => {
+        tauriBridge.closeApp();
+      }, 500);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "启动安装向导失败", 3600);
+    }
+  }
 
   const currentRoom = ref<RoomInfo | null>(null);
   const lastAttemptedRoom = ref<{ platform: PlatformType; room_id: string } | null>(null);
@@ -321,6 +456,11 @@ export const useAppStore = defineStore("app", () => {
       // 首次启动或未检测到本地 MPV 核心时自动弹出引擎安装与配置向导；已就绪用户零打扰
       if (doctor.value && !doctor.value.mpv_found) {
         setupWizardOpen.value = true;
+      } else {
+        // 延迟 2.5s 后台静默检查新版本，不拖慢冷启动
+        window.setTimeout(() => {
+          checkForUpdates(false);
+        }, 2500);
       }
     } catch (err) {
       initError.value = err instanceof Error ? err.message : String(err);
@@ -923,6 +1063,15 @@ export const useAppStore = defineStore("app", () => {
     statsMonitorVisible,
     setupWizardOpen,
     setupProgress,
+    updateModalOpen,
+    updateChecking,
+    updateInfo,
+    updateProgress,
+    checkForUpdates,
+    ignoreCurrentUpdate,
+    startUpdateDownload,
+    cancelUpdateDownload,
+    installDownloadedUpdate,
     searchPanelOpen,
     searchKeyword,
     searchScope,

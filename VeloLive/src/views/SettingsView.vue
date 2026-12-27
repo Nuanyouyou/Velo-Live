@@ -1503,14 +1503,36 @@ const capabilityChips = computed(() => {
               </button>
             </div>
 
-            <!-- 开源项目主页与问题反馈入口 -->
+            <!-- 开源项目主页、检查更新与问题反馈入口 -->
             <div class="flex flex-wrap items-center gap-2.5 mt-4">
               <button
                 type="button"
-                class="velo-press h-9 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[12.5px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                :disabled="store.updateChecking"
+                class="velo-press relative h-9 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-65 text-[var(--accent-fg)] text-[12.5px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                @click="store.checkForUpdates(true)"
+              >
+                <Loader2 v-if="store.updateChecking" class="w-3.5 h-3.5 animate-spin" />
+                <RefreshCw v-else class="w-3.5 h-3.5" />
+                <span>
+                  {{
+                    store.updateChecking
+                      ? "正在检查更新..."
+                      : store.updateInfo?.has_update
+                        ? `立即更新 (v${store.updateInfo.latest_version})`
+                        : "检查更新"
+                  }}
+                </span>
+                <span
+                  v-if="store.updateInfo?.has_update && !store.updateChecking"
+                  class="w-2 h-2 rounded-full bg-white animate-pulse"
+                />
+              </button>
+              <button
+                type="button"
+                class="velo-press h-9 px-4 rounded-xl bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[12.5px] font-medium text-[var(--text-primary)] inline-flex items-center gap-2 transition-colors cursor-pointer"
                 @click="openExternal(APP_META.githubRepo)"
               >
-                <ExternalLink class="w-3.5 h-3.5" />
+                <ExternalLink class="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>GitHub主页</span>
               </button>
               <button
@@ -1559,6 +1581,15 @@ const capabilityChips = computed(() => {
             <div class="text-[13px] font-medium text-[var(--text-primary)]">版本迭代记录</div>
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.4</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 应用内自动更新检测与国内镜像加速直下升级</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  新增双源应用内自动更新检测（GitHub Releases API + 国内 CDN 零限流兜底），启动静默检查并支持在关于页随时手动检查；更新弹窗清晰呈现更新日志，支持「国内加速节点并发测速直下并一键安装」与「前往 GitHub 更新」双通道选择。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
                 <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.3</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 修复拖拽松手卡顿、纯 Rust 无损录屏与未开播房头信息</span>

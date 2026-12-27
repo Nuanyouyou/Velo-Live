@@ -1,6 +1,6 @@
 [package]
 name = "velo"
-version = "2.3.3"
+version = "2.3.4"
 description = "流帧直播 · Velo Live — 纯 Rust 内核高刷 AI 补帧与高刷弹幕一体化开源桌面直播客户端"
 authors = ["Velo Live Contributors"]
 edition = "2021"

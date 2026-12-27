@@ -18,6 +18,8 @@ import type {
   SearchRoomResult,
   SetupScanResponse,
   StreamLineGroup,
+  UpdateDownloadProgress,
+  UpdateInfo,
   VisualConfig,
 } from "../types";
 
@@ -229,6 +231,26 @@ export const api = {
     request<VisualConfig>("/api/player/visual", {
       method: "PATCH",
       body: JSON.stringify(patch),
+    }),
+  checkUpdate: () => request<UpdateInfo>("/api/update/check"),
+  startUpdateDownload: (payload: {
+    version: string;
+    asset_name: string;
+    download_url: string;
+    size_bytes?: number;
+    use_mirror?: boolean;
+  }) =>
+    request<UpdateDownloadProgress>("/api/update/download", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getUpdateStatus: () => request<UpdateDownloadProgress>("/api/update/status"),
+  cancelUpdateDownload: () =>
+    request<UpdateDownloadProgress>("/api/update/cancel", { method: "POST" }),
+  installUpdate: (file_path: string) =>
+    request<{ ok: boolean }>("/api/update/install", {
+      method: "POST",
+      body: JSON.stringify({ file_path }),
     }),
 };
 

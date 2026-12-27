@@ -31,7 +31,10 @@ import com.velo.live.data.model.Platform
 import com.velo.live.data.platform.HttpHelper
 import com.velo.live.data.platform.LiveRepository
 import com.velo.live.data.storage.AppPrefs
+import com.velo.live.data.update.AndroidUpdateInfo
+import com.velo.live.data.update.AppUpdater
 import com.velo.live.ui.components.FloatingGlassDock
+import com.velo.live.ui.components.UpdateDialog
 import com.velo.live.ui.player.PlayerActivity
 import com.velo.live.ui.screens.DiscoverScreen
 import com.velo.live.ui.screens.FavoritesScreen
@@ -40,6 +43,7 @@ import com.velo.live.ui.theme.LocalAtelierColors
 import com.velo.live.ui.theme.VeloTheme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -56,7 +60,48 @@ class MainActivity : ComponentActivity() {
             var favorites by remember { mutableStateOf(prefs.loadFavorites()) }
             var refreshingFavs by remember { mutableStateOf(false) }
             var activeTab by remember { mutableIntStateOf(0) }
+            var checkingUpdate by remember { mutableStateOf(false) }
+            var detectedUpdate by remember { mutableStateOf<AndroidUpdateInfo?>(null) }
+            var showUpdateDialog by remember { mutableStateOf(false) }
             val systemDark = isSystemInDarkTheme()
+
+            fun checkUpdates(manual: Boolean) {
+                if (checkingUpdate) return
+                checkingUpdate = true
+                lifecycleScope.launch {
+                    val res = AppUpdater.checkForUpdate()
+                    checkingUpdate = false
+                    res.onSuccess { info ->
+                        detectedUpdate = info
+                        if (info.hasUpdate) {
+                            val ignored = settings.ignoredUpdateVersion.trim()
+                            if (manual || ignored != info.latestVersion) {
+                                showUpdateDialog = true
+                            }
+                        } else if (manual) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "当前已是最新版本 v${info.currentVersion}",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }.onFailure { err ->
+                        if (manual) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "检查更新失败：${err.message ?: "请检查网络"}",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                }
+            }
+
+            // 冷启动 2.5s 后静默检查更新，不阻塞首屏渲染
+            LaunchedEffect(Unit) {
+                delay(2500)
+                checkUpdates(manual = false)
+            }
 
             fun toggleLightDark() {
                 val currentlyDark = when (settings.themeMode) {
@@ -201,6 +246,9 @@ class MainActivity : ComponentActivity() {
                                     prefs.saveSettings(next)
                                 },
                                 onExportFavorites = { exportFavorites() },
+                                checkingUpdate = checkingUpdate,
+                                availableUpdateVersion = detectedUpdate?.takeIf { it.hasUpdate }?.latestVersion,
+                                onCheckUpdate = { checkUpdates(manual = true) },
                             )
                         }
                     }
@@ -212,6 +260,25 @@ class MainActivity : ComponentActivity() {
                         onSelectTab = { activeTab = it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
+
+                    val activeUpdate = detectedUpdate
+                    if (showUpdateDialog && activeUpdate != null && activeUpdate.hasUpdate) {
+                        UpdateDialog(
+                            info = activeUpdate,
+                            onDismiss = { showUpdateDialog = false },
+                            onIgnoreVersion = { ver ->
+                                showUpdateDialog = false
+                                val next = settings.copy(ignoredUpdateVersion = ver)
+                                settings = next
+                                prefs.saveSettings(next)
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "已忽略 v$ver 更新提醒",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                        )
+                    }
                 }
             }
         }
