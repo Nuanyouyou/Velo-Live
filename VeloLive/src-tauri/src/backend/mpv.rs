@@ -335,6 +335,8 @@ impl MpvController {
         engine_cfg: &EngineConfig,
         resolved_backend: &str,
         gpu_device_id: u32,
+        gpu_tier: &str,
+        display_hz: u32,
         visual_cfg: &VisualConfig,
         danmaku_cfg: &DanmakuConfig,
     ) -> Result<MpvIpcClient, String> {
@@ -434,7 +436,9 @@ impl MpvController {
                     }
                 }
             };
-            args.push("--hwdec=no".into());
+            // 采用 mpv_PlayKit 官方推荐的 auto-copy 硬解回拷：由 GPU 专用解码模块解 H.264/HEVC（释放 CPU 给 MVTools 与帧调度，不占用 3D 算力）
+            args.push("--hwdec=auto-copy".into());
+            args.push("--hwdec-codecs=h264,hevc,vp8,vp9,av1".into());
             args.push("--load-auto-profiles=no".into());
             args.push("--video-sync=display-resample".into());
             args.push("--interpolation=no".into());
@@ -503,6 +507,8 @@ impl MpvController {
         cmd.args(&args)
             .env("VELO_GPU_BACKEND", resolved_backend)
             .env("VELO_GPU_ID", gpu_device_id.to_string())
+            .env("VELO_GPU_TIER", gpu_tier)
+            .env("VELO_DISPLAY_HZ", display_hz.to_string())
             .env(
                 "VELO_ENGINE",
                 if matches!(resolved_backend, "mvt" | "svp") {

@@ -257,14 +257,18 @@ fn build_packs_from_assets(tag: &str, assets: &[(String, String, u64)]) -> Vec<E
             id: "standard_dml".into(),
             name: "标准通用补帧版 (DirectML + MVTools)".into(),
             subtitle: format!("mpv_PlayKit {tag} · 全显卡开箱即用"),
-            badge: "AMD / Intel / 轻量 N 卡推荐".into(),
+            badge: "AMD / Intel / GTX 独显与核显推荐".into(),
             size_mb,
             required_free_mb: 900,
-            supported_gpus: vec!["AMD Radeon".into(), "Intel Arc / 核显".into(), "NVIDIA".into()],
+            supported_gpus: vec![
+                "AMD Radeon".into(),
+                "Intel Arc / 核显".into(),
+                "NVIDIA GTX 16/10".into(),
+            ],
             features: vec![
                 "仅约 126 MB，多线程高速下载与自动静默解压".into(),
-                "内置 DirectML GPU 推理引擎，A 卡 / I 卡 / N 卡均支持 DRBA & RIFE 实时补帧".into(),
-                "内置 MVTools 通用光流，轻薄本核显也可畅享 2× 流畅倍帧".into(),
+                "内置 DirectML 混合高画质 DRBA / RIFE，A/I/GTX 卡皆可保留原画锐度流畅补帧".into(),
+                "内置升级版 MVT_MQ 半像素高精光流，GTX 1650 与轻薄本核显亦可原生 1080p 稳跑 120fps".into(),
             ],
             files: vec![std_file],
         });
@@ -283,7 +287,7 @@ fn build_packs_from_assets(tag: &str, assets: &[(String, String, u64)]) -> Vec<E
                 badge: "NVIDIA RTX 独显推荐".into(),
                 size_mb,
                 required_free_mb: 6500,
-                supported_gpus: vec!["NVIDIA RTX 20/30/40/50".into(), "NVIDIA GTX 16/10".into()],
+                supported_gpus: vec!["NVIDIA RTX 20/30/40/50".into()],
                 features: vec![
                     "内置完整 CUDA + TensorRT 10 运行时与全部 DRBA / RIFE 模型".into(),
                     "支持多节点测速 + 6 线程断点续传 + 内置 7-Zip 26 多线程极速解压".into(),

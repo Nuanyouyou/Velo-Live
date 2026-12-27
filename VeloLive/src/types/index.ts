@@ -1,7 +1,7 @@
 export const APP_META = {
   name: "流帧直播 · Velo Live",
-  version: "2.3.4",
-  build: "2026.12.27",
+  version: "2.3.5",
+  build: "2026.12.28",
   channel: "Stable · Windows x64",
   arch: "Tauri v2 · Pure Rust · Vue 3",
   githubRepo: "https://github.com/Nuanyouyou/Velo-Live",
@@ -209,6 +209,7 @@ export interface ChatMessage {
 
 export interface GpuAdapterInfo {
   index: number;
+  dxgi_index?: number;
   name: string;
   vendor: "nvidia" | "amd" | "intel" | "other";
   vendor_id: number;
@@ -388,17 +389,17 @@ export const ENGINE_OPTIONS: Array<{
     id: "drba",
     name: "DRBA 清晰补帧",
     short: "DRBA 120",
-    bestFor: "独显首选 · 画面最顺滑清晰",
-    summary: "60→120帧 AI 补帧，文字与准星边缘最清晰",
-    desc: "把 60 帧直播实时补成 120 帧，在高速 FPS/MOBA 画面中消除拖影，同时保护准星与界面文字不糊。推荐 NVIDIA RTX 独显或高端 A/I 独显开启。",
+    bestFor: "高阶 RTX 独显首选 · 画面最顺滑清晰",
+    summary: "60→120帧全分辨率 AI 补帧，文字与准星边缘最清晰",
+    desc: "把 60 帧直播实时补成 120 帧，在高速 FPS/MOBA 画面中消除拖影，同时保护准星与界面文字不糊。推荐 NVIDIA RTX 3060 Ti / 4060 及以上独显（TensorRT）开启。",
   },
   {
     id: "drba_lite",
     name: "DRBA 轻量补帧",
     short: "DRBA 轻量",
-    bestFor: "主流独显 / 边玩游戏边看推荐",
-    summary: "更省显卡的 120 帧 AI 补帧，流畅与温度兼顾",
-    desc: "保留 60→120 帧丝滑感，但显卡负载降低约一半。适合 AMD/Intel 独显、笔记本或一边打游戏一边在副屏看直播。",
+    bestFor: "主流 A/I/N 独显 · 混合全分辨率高画质",
+    summary: "偶数帧 100% 原画无损，奇数 AI 帧自适应缩放稳帧",
+    desc: "采用混合全分辨率管线：保留 100% 原始清晰度的偶数原画帧与静态文字锁，并按显卡性能自动调节奇数 AI 插值帧分辨率。兼顾 1080p 锐度与 120fps 稳帧，适合主流 AMD/Intel/RTX 独显及低配卡尝鲜。",
   },
   {
     id: "rife",
@@ -406,15 +407,15 @@ export const ENGINE_OPTIONS: Array<{
     short: "RIFE 120",
     bestFor: "动画 / 电影 / 慢节奏直播",
     summary: "经典柔和 AI 补帧，动态过渡更圆润",
-    desc: "经典 AI 补帧模型，镜头平移和大动态场景过渡柔和自然；如果觉得 DRBA 在个别画面偏锐利，可以切到 RIFE 对比体验。",
+    desc: "经典 AI 补帧模型，镜头平移和大动态场景过渡柔和自然；DirectML 模式下同样启用混合全分辨率保护，防止显卡过载掉帧。",
   },
   {
     id: "mvt",
-    name: "MVTools 流畅补帧",
+    name: "MVTools 高精光流",
     short: "MVT 120",
-    bestFor: "核显 / 轻薄本也能 120 帧",
-    summary: "纯 CPU 传统光流倍帧，不吃显卡也能变丝滑",
-    desc: "不依赖独立显卡和 AI 模型，仅靠 CPU 就能把直播帧率翻倍。适合没有独显的轻薄本、办公本或集成核显用户。",
+    bestFor: "GTX 1650 / 入门独显 / 核显首选",
+    summary: "100% 原生 1080p 半像素光流倍帧，不吃显卡算力",
+    desc: "升级版 MVT_MQ 半像素高精度光流 + 静态原画文字锁，无需 AI 显存与 Tensor Core，100% 保留原生 1080p 清晰度且轻松稳跑 120 帧。强烈推荐 GTX 1650/1050Ti、RX 6400/6500XT、核显轻薄本使用。",
   },
   {
     id: "svp",

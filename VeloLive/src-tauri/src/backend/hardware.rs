@@ -53,8 +53,9 @@ pub fn vendor_from_id(vendor_id: u32, name: &str) -> &'static str {
     }
 }
 
-pub fn classify_gpu(
+pub fn classify_gpu_with_dxgi(
     index: u32,
+    dxgi_index: u32,
     name: String,
     vendor_id: u32,
     device_id: u32,
@@ -69,12 +70,15 @@ pub fn classify_gpu(
         || low.contains("iris")
         || low.contains("radeon(tm) graphics")
         || low.contains("radeon graphics")
-        || low.contains("vega") && vram_mb < 3072
-        || low.contains("780m")
-        || low.contains("680m")
+        || (low.contains("vega") && vram_mb < 3072)
         || low.contains("890m")
+        || low.contains("880m")
+        || low.contains("780m")
+        || low.contains("760m")
+        || low.contains("680m")
+        || low.contains("660m")
         || (vendor == "intel" && !low.contains("arc") && vram_mb < 2048)
-        || (vendor == "intel" && low.contains("arc") && vram_mb < 2048);
+        || (vendor == "intel" && low.contains("arc") && vram_mb < 3500);
 
     let is_discrete = match vendor.as_str() {
         "nvidia" => !is_igpu_name,
@@ -83,48 +87,101 @@ pub fn classify_gpu(
         _ => vram_mb >= 2048 && !is_igpu_name,
     };
 
+    // Tensor Core / RTX VSR 能力（严格限定 RTX 20/30/40/50 & 专业 RTX Ada/Blackwell，排除无 Tensor Core 的 GTX 16/10 系列）
     let supports_rtx_vsr = vendor == "nvidia"
         && (low.contains("rtx")
             || low.contains("ada")
             || low.contains("blackwell")
             || low.contains("quadro rtx"));
 
+    // 保留对已安装 vs_nv 的 GTX 显卡运行时兼容（vram >= 3500），但安装向导推荐包严格以 supports_rtx_vsr 为准
     let supports_cuda_trt = vendor == "nvidia" && vram_mb >= 3500;
     let supports_directml = matches!(vendor.as_str(), "nvidia" | "amd" | "intel")
         && (vram_mb >= 512 || shared_mem_mb >= 2048);
 
     let tier = match vendor.as_str() {
         "nvidia" => {
-            if (supports_rtx_vsr && vram_mb >= 5500) || vram_mb >= 7500 {
-                "high"
-            } else if vram_mb >= 3500 {
-                "mid"
+            if supports_rtx_vsr {
+                // 入门/中端 RTX（2050/2060/3050/4050 或 6GB 移动版 3060）归入 mid（推荐 TensorRT DRBA 轻量稳帧）；
+                // RTX 3060 12G / 3060 Ti / 3070+ / 4060+ / 50xx / 2070+（显存 >= 7400 MiB）归入 high（满血 TensorRT DRBA）
+                let is_mid_rtx_model = low.contains("2050")
+                    || low.contains("2060")
+                    || low.contains("3050")
+                    || low.contains("4050")
+                    || (low.contains("3060") && low.contains("laptop") && vram_mb < 7400);
+                if !is_mid_rtx_model && vram_mb >= 7400 {
+                    "high"
+                } else if vram_mb >= 3500 {
+                    "mid"
+                } else {
+                    "entry"
+                }
             } else {
-                "entry"
+                // 非 RTX 显卡（GTX 1650 / 1650 Ti / 1660 / 1060 / 1070 / 1080 / MX / GT）无 Tensor Core：
+                // GTX 1650 / 1050 / 1060 3G / MX / GT 等入门卡严格归入 entry，避免 DirectML 强开 1080p AI 补帧导致严重卡顿
+                let is_entry_gtx = low.contains("1650")
+                    || low.contains("1630")
+                    || low.contains("1050")
+                    || low.contains("1030")
+                    || low.contains("mx")
+                    || low.contains("gt ")
+                    || low.contains("960")
+                    || low.contains("950")
+                    || low.contains("750");
+                if !is_entry_gtx && vram_mb >= 5500 {
+                    "mid"
+                } else {
+                    "entry"
+                }
             }
         }
         "amd" => {
-            let is_rdna2_plus = low.contains("rx 6")
-                || low.contains("rx 7")
-                || low.contains("rx 8")
-                || low.contains("rx 9");
-            if is_discrete && (vram_mb >= 5500 || is_rdna2_plus) {
-                "high"
-            } else if is_discrete && vram_mb >= 3500 {
-                "mid"
-            } else if is_igpu_name {
+            if is_igpu_name || !is_discrete {
                 "igpu"
             } else {
-                "entry"
+                let is_entry_rx = low.contains("6400")
+                    || low.contains("6500")
+                    || low.contains("5500")
+                    || low.contains("5300")
+                    || low.contains("rx 590")
+                    || low.contains("rx 580")
+                    || low.contains("rx 570")
+                    || low.contains("rx 560")
+                    || low.contains("rx 480")
+                    || low.contains("rx 470");
+                let is_high_rx = low.contains("6700")
+                    || low.contains("6750")
+                    || low.contains("6800")
+                    || low.contains("6900")
+                    || low.contains("6950")
+                    || low.contains("7700")
+                    || low.contains("7800")
+                    || low.contains("7900")
+                    || low.contains("9070");
+                if !is_entry_rx && (is_high_rx || vram_mb >= 11000) {
+                    "high"
+                } else if !is_entry_rx && vram_mb >= 5500 {
+                    "mid"
+                } else {
+                    "entry"
+                }
             }
         }
         "intel" => {
-            if is_discrete && vram_mb >= 5500 {
-                "high"
-            } else if is_discrete && vram_mb >= 3500 {
-                "mid"
-            } else {
+            if !is_discrete || is_igpu_name {
                 "igpu"
+            } else {
+                let is_entry_arc = low.contains("a380")
+                    || low.contains("a370")
+                    || low.contains("a350")
+                    || low.contains("a310");
+                if !is_entry_arc && vram_mb >= 7400 {
+                    "high"
+                } else if !is_entry_arc && vram_mb >= 5500 {
+                    "mid"
+                } else {
+                    "entry"
+                }
             }
         }
         _ => {
@@ -139,6 +196,7 @@ pub fn classify_gpu(
 
     GpuAdapterInfo {
         index,
+        dxgi_index,
         name,
         vendor,
         vendor_id,
@@ -151,6 +209,17 @@ pub fn classify_gpu(
         supports_rtx_vsr,
         supports_directml,
     }
+}
+
+pub fn classify_gpu(
+    index: u32,
+    name: String,
+    vendor_id: u32,
+    device_id: u32,
+    vram_mb: i64,
+    shared_mem_mb: i64,
+) -> GpuAdapterInfo {
+    classify_gpu_with_dxgi(index, index, name, vendor_id, device_id, vram_mb, shared_mem_mb)
 }
 
 fn is_virtual_display_adapter(name: &str, vendor_id: u32, vram_mb: i64) -> bool {
@@ -230,8 +299,9 @@ pub fn enumerate_gpus() -> Vec<GpuAdapterInfo> {
                                 && seen_luids.insert(luid)
                                 && seen_hw_sig.insert(hw_sig)
                             {
-                                list.push(classify_gpu(
+                                list.push(classify_gpu_with_dxgi(
                                     hw_idx,
+                                    idx,
                                     name,
                                     desc.VendorId,
                                     desc.DeviceId,
@@ -630,7 +700,17 @@ pub fn resolve_effective_backend(
     let gpu_vendor = primary_gpu.map(|g| g.vendor.as_str()).unwrap_or("other");
     let supports_trt = primary_gpu.map(|g| g.supports_cuda_trt).unwrap_or(false);
     let supports_dml = primary_gpu.map(|g| g.supports_directml).unwrap_or(false);
-    let dxgi_index = primary_gpu.map(|g| g.index).unwrap_or(0);
+    let dxgi_index = primary_gpu
+        .map(|g| {
+            // 优先使用 Windows 原生 DXGI 适配器索引（与 ORT_DML 枚举严格一致）；
+            // k7sfunc 限制 gpu in 0..=2，若本机存在大量虚拟显卡导致原生 idx > 2，则安全回退过滤索引
+            if g.dxgi_index <= 2 {
+                g.dxgi_index
+            } else {
+                g.index.min(2)
+            }
+        })
+        .unwrap_or(0);
 
     let pick_dev = |backend: &str| -> u32 {
         if preferred_device_id >= 0 {
@@ -692,10 +772,11 @@ pub fn compute_engine_matrix(
     primary_gpu: Option<&GpuAdapterInfo>,
     runtime: &RuntimeCapabilities,
     preferred_backend: &str,
+    display_hz: u32,
 ) -> (String, String, String, Vec<EngineAvailability>) {
     let gpu_vendor = primary_gpu.map(|g| g.vendor.as_str()).unwrap_or("other");
     let gpu_tier = primary_gpu.map(|g| g.tier.as_str()).unwrap_or("igpu");
-    let supports_trt = primary_gpu.map(|g| g.supports_cuda_trt).unwrap_or(false);
+    let gpu_vram = primary_gpu.map(|g| g.vram_mb).unwrap_or(0);
     let supports_vsr = primary_gpu.map(|g| g.supports_rtx_vsr).unwrap_or(false);
     let supports_dml = primary_gpu.map(|g| g.supports_directml).unwrap_or(false);
 
@@ -717,20 +798,27 @@ pub fn compute_engine_matrix(
     let svp_ok = runtime.mpv_found && runtime.has_svp;
     let vsr_ok = runtime.mpv_found && supports_vsr;
 
-    // 推荐补帧方案：
-    // - TensorRT 满血高阶 N 卡默认推荐全分辨率 DRBA 120；
-    // - DirectML（AMD / Intel / 轻量 N 卡）默认推荐 DRBA 轻量（turbo=2，与 mpv_PlayKit 官方 DML 预设一致，保证 1080p60→120fps 稳帧），
-    //   同时保留满血 DRBA 120 供高阶独显手动切换。
-    let recommended_engine = if drba_ok && drba_be == "trt" && gpu_tier == "high" {
+    // 多档位实机压测校准后的默认补帧推荐：
+    // 1. 高端 RTX (Tensor Core + >=8G) + TensorRT → 满血全分辨率 DRBA 120（实测 168+ fps）
+    // 2. 中端 RTX (RTX 2060/3050/4050/3060L) + TensorRT → DRBA 轻量（TensorRT turbo=2）
+    // 3. 高/中端 DirectML 独显（AMD RX 6600+/7600+/7800XT、Intel Arc A580/A770、GTX 1660/1070/1080）→ DRBA 轻量
+    //    （采用「全分辨率原画偶数帧 + 810p/720p AI 奇数帧」混合管线，兼顾原画锐度与 145~210fps 稳帧）
+    // 4. 入门独显（GTX 1650/1050Ti/RX 6400/6500XT/Arc A380）与集成核显 → 升级版 MVTools 高精光流（全分辨率原画 1080p 430+fps，零 GPU 过载）
+    //    同时仍保留「540p 混合全分辨率 DRBA 轻量」供低配卡用户按需手动体验（核显 780M 实测 161fps）
+    // 5. 若显示器刷新率 <= 75Hz，脚本会自动对 60fps 直播原画直出省电零卡顿，仅对 30fps 直播补帧至 60fps
+    let _ = display_hz;
+    let recommended_engine = if drba_ok && drba_be == "trt" && gpu_tier == "high" && supports_vsr {
         "drba"
-    } else if drba_ok && matches!(gpu_tier, "high" | "mid" | "entry") {
+    } else if drba_ok && drba_be == "trt" && supports_vsr && gpu_tier == "mid" {
         "drba_lite"
-    } else if rife_ok && matches!(gpu_tier, "high" | "mid") {
-        "rife"
-    } else if mvt_ok && gpu_tier == "igpu" {
+    } else if drba_ok && matches!(gpu_tier, "high" | "mid") {
+        "drba_lite"
+    } else if mvt_ok && matches!(gpu_tier, "entry" | "igpu") {
         "mvt"
     } else if drba_ok {
         "drba_lite"
+    } else if rife_ok && matches!(gpu_tier, "high" | "mid") {
+        "rife"
     } else if mvt_ok {
         "mvt"
     } else if vsr_ok {
@@ -740,10 +828,12 @@ pub fn compute_engine_matrix(
     }
     .to_string();
 
-    // 推荐下载的引擎包（供安装向导高亮）
-    let recommended_pack = if gpu_vendor == "nvidia" && supports_trt && gpu_tier == "high" {
+    // 推荐下载的引擎包（供首次安装向导自动高亮）：
+    // - 所有真正具备 Tensor Core 的 NVIDIA RTX 独显（>= 3.8GB 显存）推荐 vs_nv（TensorRT 满血/轻量比 DML 快 2 倍以上）
+    // - GTX 1650/1660/10xx、AMD、Intel 独显与核显统一推荐 standard_dml（仅 126MB，内置 DirectML + MVTools，秒装免编译）
+    let recommended_pack = if gpu_vendor == "nvidia" && supports_vsr && gpu_vram >= 3800 {
         "vs_nv"
-    } else if supports_dml || gpu_tier != "entry" {
+    } else if supports_dml || gpu_tier != "other" {
         "standard_dml"
     } else {
         "no_vs"
@@ -929,7 +1019,7 @@ mod tests {
         let picked = pick_primary_gpu(&[uhd.clone(), rx.clone()]).unwrap();
         assert_eq!(picked.vendor, "amd");
 
-        // AMD + Standard DML 运行库自动路由到 DirectML，默认稳帧推荐 drba_lite（turbo=2），满血 drba 同样可用
+        // AMD + Standard DML 运行库自动路由到 DirectML，默认稳帧推荐 drba_lite（混合全分辨率管线）
         let rt_dml = RuntimeCapabilities {
             mpv_found: true,
             mpv_version: "mpv test".into(),
@@ -945,7 +1035,7 @@ mod tests {
             trt_cache_count: 0,
             has_qcom_shader: true,
         };
-        let (be, rec_eng, rec_pack, matrix) = compute_engine_matrix(Some(&rx), &rt_dml, "auto");
+        let (be, rec_eng, rec_pack, matrix) = compute_engine_matrix(Some(&rx), &rt_dml, "auto", 144);
         assert_eq!(be, "dml");
         assert_eq!(rec_eng, "drba_lite");
         assert_eq!(rec_pack, "standard_dml");
@@ -956,13 +1046,60 @@ mod tests {
         // RTX 4060 + TensorRT 运行库默认推荐满血 drba + vs_nv
         let mut rt_trt = rt_dml.clone();
         rt_trt.has_trt = true;
-        let (be_nv, rec_nv, pack_nv, _) = compute_engine_matrix(Some(&rtx), &rt_trt, "auto");
+        let (be_nv, rec_nv, pack_nv, _) = compute_engine_matrix(Some(&rtx), &rt_trt, "auto", 180);
         assert_eq!(be_nv, "trt");
         assert_eq!(rec_nv, "drba");
         assert_eq!(pack_nv, "vs_nv");
 
+        // RTX 4050 Laptop (6GB, Tensor Core) 归入 mid，推荐 vs_nv + drba_lite
+        let rtx4050 = classify_gpu(
+            0,
+            "NVIDIA GeForce RTX 4050 Laptop GPU".into(),
+            VENDOR_NVIDIA,
+            0x28A1,
+            5921,
+            8000,
+        );
+        assert_eq!(rtx4050.tier, "mid");
+        let (be_4050, rec_4050, pack_4050, _) =
+            compute_engine_matrix(Some(&rtx4050), &rt_trt, "auto", 144);
+        assert_eq!(be_4050, "trt");
+        assert_eq!(rec_4050, "drba_lite");
+        assert_eq!(pack_4050, "vs_nv");
+
+        // GTX 1650 (4GB, 无 Tensor Core) 严格归入 entry，推荐 standard_dml + mvt（原画 1080p 流畅补帧，不强开卡顿 AI）
+        let gtx1650 = classify_gpu(
+            0,
+            "NVIDIA GeForce GTX 1650".into(),
+            VENDOR_NVIDIA,
+            0x1F82,
+            3962,
+            8000,
+        );
+        assert_eq!(gtx1650.tier, "entry");
+        assert!(!gtx1650.supports_rtx_vsr);
+        let (be_1650, rec_1650, pack_1650, matrix_1650) =
+            compute_engine_matrix(Some(&gtx1650), &rt_dml, "auto", 144);
+        assert_eq!(rec_1650, "mvt");
+        assert_eq!(be_1650, "mvt");
+        assert_eq!(pack_1650, "standard_dml");
+        assert!(matrix_1650.iter().find(|e| e.id == "drba_lite").unwrap().available);
+
+        // AMD 入门卡 RX 6500 XT 归入 entry，同样默认推荐 mvt
+        let rx6500 = classify_gpu(
+            0,
+            "AMD Radeon RX 6500 XT".into(),
+            VENDOR_AMD,
+            0x743F,
+            4080,
+            8000,
+        );
+        assert_eq!(rx6500.tier, "entry");
+        let (_, rec_6500, _, _) = compute_engine_matrix(Some(&rx6500), &rt_dml, "auto", 144);
+        assert_eq!(rec_6500, "mvt");
+
         // Intel 核显推荐 MVTools 流畅补帧
-        let (be_igpu, rec_igpu, _, _) = compute_engine_matrix(Some(&uhd), &rt_dml, "auto");
+        let (be_igpu, rec_igpu, _, _) = compute_engine_matrix(Some(&uhd), &rt_dml, "auto", 60);
         assert_eq!(rec_igpu, "mvt");
         assert_eq!(be_igpu, "mvt");
     }

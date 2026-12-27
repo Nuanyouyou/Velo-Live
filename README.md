@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.4-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.4" /></a>
+  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.5-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.5" /></a>
   <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Android-v1.5.2-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.5.2" /></a>
   <img src="https://img.shields.io/badge/PC-Tauri%20v2%20%2B%20Rust%20%2B%20Vue%203-1C1917?style=flat-square" alt="PC Stack" />
   <img src="https://img.shields.io/badge/Mobile-Kotlin%20%2B%20Compose%20%2B%20Media3-1C1917?style=flat-square" alt="Android Stack" />
@@ -22,10 +22,11 @@
 市面上大多数聚合直播工具仅负责“把流放出来”，而 **流帧直播 · Velo Live（Windows PC 桌面端）** 围绕高刷显示器用户深度打造了开箱即用的 **实时 AI / 光流补帧管线**，同时也为只想看原画的用户提供 **轻量无补帧模式**：
 
 - 🚀 **60fps → 120fps 肉眼可见的丝滑提升**：内置 **DRBA（清晰 / 轻量）**、**RIFE v4.6**、**MVTools**、**RTX VSR 超分** 与 **电竞 RCAS 锐化**，在 CS2、英雄联盟、无畏契约、三角洲行动、3A 主机游戏等高速运动画面中大幅消除拖影与卡顿感，配合 **120Hz 亚像素 ASS 弹幕** 同步丝滑滚动。
-- 🖥️ **NVIDIA / AMD / Intel 全显卡自动适配**：软件启动时通过 Windows DXGI 自动探测显卡型号与主屏刷新率，并为所有补帧/超分模式提供通俗选型指引：
-  - 🟢 **NVIDIA RTX 显卡**：自动匹配 `TensorRT FP16` 满血补帧与 `RTX VSR`；
-  - 🟠 **AMD Radeon / Intel Arc 独显**：自动路由至免编译通用 `DirectML GPU` 补帧；
-  - 🔵 **核显 / 轻薄本 / 纯看直播**：支持低开销 `MVTools CPU` 流畅倍帧，或直接选择 **「纯净聚合直播版（不安装补帧，约 47 MB）」** 极速安装、原画直出。
+- 🖥️ **NVIDIA / AMD / Intel 全显卡自适应分级**：软件启动时通过 Windows DXGI 原生探测显卡型号、真实物理索引与主屏刷新率，高配高画质、低配同样稳帧不卡顿：
+  - 🟢 **NVIDIA RTX 显卡（含 Tensor Core）**：高阶 RTX 自动匹配 `TensorRT FP16` 全分辨率满血 1080p 120fps 补帧与 `RTX VSR`，中端 RTX 推荐 `TensorRT DRBA 轻量`；
+  - 🟠 **AMD Radeon / Intel Arc / 中端 GTX 独显**：自动路由至免编译 `DirectML GPU` 混合全分辨率管线（偶数帧与静态文字/HUD 100% 保留原生 1080p 锐度，奇数 AI 帧自适应缩放稳帧）；
+  - 🔵 **GTX 1650 等入门独显 / 核显 / 轻薄本**：默认启用升级版 `MVTools MVT_MQ` 半像素高精光流（100% 原生 1080p、零显卡算力瓶颈），亦可体验低负载混合高画质 `DRBA 轻量`，或直接选择 **「纯净聚合直播版（不安装补帧，约 47 MB）」** 极速安装、原画直出；
+  - 🛡️ **智能防卡顿护栏**：60Hz/75Hz 显示器观看 60fps 直播自动原画直出省电零掉帧（30fps 源仍补帧至 60fps），并内置运行期实时掉帧守护，算力不足时顶部一键平顺降档。
 - ⚙️ **零侵入架构 + 三步自动部署向导**：通过运行时命令行与独立临时目录托管 `mpv`；首次启动内置三步向导（多镜像并发测速 + 6 线程分片断点续传 + 内嵌 Public Domain 7-Zip 26.04 解压），无需手动折腾 Python 或插件环境。
 
 > [!IMPORTANT]

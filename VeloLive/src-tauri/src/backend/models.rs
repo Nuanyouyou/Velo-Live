@@ -480,6 +480,9 @@ pub struct PlayerTelemetry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GpuAdapterInfo {
     pub index: u32,
+    /// Windows 原生 IDXGIFactory1::EnumAdapters1(idx) 物理索引，供 DirectML 精准绑定显卡
+    #[serde(default)]
+    pub dxgi_index: u32,
     pub name: String,
     /// "nvidia" | "amd" | "intel" | "other"
     pub vendor: String,

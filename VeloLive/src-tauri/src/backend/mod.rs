@@ -491,9 +491,14 @@ impl EngineContext {
             )
         };
 
-        // 实时探测本机主显卡 + 当前 MPV 插件矩阵，自动路由 TensorRT / DirectML / Vulkan / MVTools / SVP / RTX VSR
+        // 实时探测本机主显卡 + 显示器刷新率 + 当前 MPV 插件矩阵，自动路由 TensorRT / DirectML / Vulkan / MVTools / SVP / RTX VSR
         let gpus = hardware::enumerate_gpus();
         let primary_gpu = hardware::pick_primary_gpu(&gpus);
+        let gpu_tier = primary_gpu
+            .as_ref()
+            .map(|g| g.tier.as_str())
+            .unwrap_or("igpu");
+        let display_hz = hardware::detect_display_refresh_hz();
         let runtime = hardware::probe_runtime_capabilities(&mpv_path);
         let (mut resolved_backend, gpu_dev_id) = hardware::resolve_effective_backend(
             primary_gpu.as_ref(),
@@ -539,6 +544,8 @@ impl EngineContext {
             &eng,
             &resolved_backend,
             gpu_dev_id,
+            gpu_tier,
+            display_hz,
             &vis,
             &dm,
         ) {

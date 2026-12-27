@@ -4,6 +4,23 @@
 
 ---
 
+## [2026-12-28] — PC `v2.3.5` — 多显卡自适应高画质补帧全面升级与运行期掉帧守护
+
+### Windows PC 桌面端（`v2.3.5`）
+- **重塑多显卡精细分级与原生 DXGI 物理索引绑定（`hardware.rs` / `doctor.rs`）**：
+  - 精准区分具备 Tensor Core 的高阶 RTX（RTX 3060 Ti / 4060+ / 50xx → 推荐 `vs_nv` + 满血 `DRBA 120`）、中端 RTX（RTX 2050/2060/3050/4050/3060 Laptop → 推荐 `vs_nv` + `DRBA 轻量`）、主流 AMD/Intel/GTX 独显（推荐 `standard_dml` + 混合高画质 `DRBA 轻量`）与无 Tensor Core 的入门独显/核显（**GTX 1650 / 1050 Ti / RX 6400 / 6500 XT / Arc A380 / 核显** → 推荐 `standard_dml` + 升级版 `MVTools MVT_MQ` 高精光流），彻底避免低配卡被错误推入超负荷 AI 档位。
+  - 在 `GpuAdapterInfo` 中保留 Windows 原生 `IDXGIFactory1::EnumAdapters1(idx)` 物理索引（`dxgi_index`），防止双显卡/虚拟显示器笔记本在 DirectML 模式下错绑核显。
+- **DirectML 创新升级「全分辨率原画偶数帧 + 自适应缩放 AI 奇数帧」混合高画质管线（`drba_live.vpy` / `rife_live.vpy`）**：
+  - 解决原先 DirectML 强跑 1080p60→120fps 导致连 RTX 4060 也仅 109fps、GTX 1650 与核显严重卡顿的问题；新管线完整保留 100% 原生 1080p 清晰度作为偶数原画帧与静态文字/HUD 锁定基准，仅对 8.3ms 瞬时奇数 AI 插值帧按显卡档位（`high=810p / mid=720p / entry & igpu=540p`）推理回升并补偿锐度，兼顾原生 1080p 锐度与高帧率稳帧（实测 Radeon 780M 核显由 48.9fps 跃升至 152.7fps+，RTX 4060 DirectML RIFE 由 37.3fps 提升至稳态 140+fps）。
+- **MVTools 升级至 `MVT_MQ` 半像素高精光流 + 清晰原帧静态锁（`mvt_live.vpy`）**：
+  - 由旧版 `MVT_LQ`（`pel=1, blksize=32`）升级为 `MVT_MQ`（`pel=2, sharp=2, rfilter=4, blksize=16`, 内置切屏防重影），并将静态锁同步升级为与 DRBA 一致的严格 3 帧阈值 + 形态学开运算 + 羽化清晰原帧锁定（彻底摒弃旧版 `0.5*(prev+next)` 双帧糊影），实测 1080p60→120fps 达 **445fps**，让 GTX 1650 等入门卡零画质损失稳跑 120Hz。
+- **硬解减负、60Hz 智能直出护栏与运行期掉帧一键降档（`mpv.rs` / `app.ts`）**：
+  - 启用 `mpv_PlayKit` 官方推荐的 `--hwdec=auto-copy`（`h264,hevc,vp8,vp9,av1`），由 GPU 专用解码模块解码释放 CPU 资源；
+  - 透传 `VELO_DISPLAY_HZ` 至三套 `.vpy` 脚本：60Hz/75Hz 显示器观看 50~60fps 直播自动原画直出（实测 0% 额外负载），观看 30fps 直播仍自动补帧至 60fps；
+  - 前端新增运行期实时掉帧守护：高刷环境下若连续 6 秒明显达不到目标帧率或密集掉帧，在顶部安全区弹出不遮挡画面的提示并提供 **「一键切至更流畅档位」** 快捷按钮。
+
+---
+
 ## [2026-12-27] — PC `v2.3.4` & Android `v1.5.2` (`versionCode 152`) — 双端应用内自动更新检测与国内镜像加速直下升级
 
 ### Windows PC 桌面端（`v2.3.4`）

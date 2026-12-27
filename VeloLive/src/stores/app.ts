@@ -354,6 +354,102 @@ export const useAppStore = defineStore("app", () => {
   let dmDebounce: number | null = null;
   let visualDebounce: number | null = null;
 
+  // 运行期补帧掉帧守护：当用户手动选了超出本机算力的补帧模式（如低配卡强开高负载模式）时，
+  // 连续 6 秒明显达不到目标帧率或高速掉帧即弹出非遮挡顶部提示，支持一键平顺降档
+  let frameGuardStartedAt = 0;
+  let frameGuardLowStreak = 0;
+  let frameGuardPrevDropped = 0;
+  let frameGuardDropWindow: number[] = [];
+  let frameGuardWarnedKey = "";
+
+  function resetFrameGuard() {
+    frameGuardStartedAt = Date.now();
+    frameGuardLowStreak = 0;
+    frameGuardPrevDropped = 0;
+    frameGuardDropWindow = [];
+  }
+
+  function nextDowngradeEngine(cur: EngineType): { id: EngineType; label: string } | null {
+    const avail = new Map((doctor.value?.available_engines || []).map((e) => [e.id, e.available]));
+    const canUse = (id: EngineType) => (avail.size ? avail.get(id) !== false : true);
+    if (cur === "drba" || cur === "rife") {
+      if (canUse("drba_lite")) return { id: "drba_lite", label: "DRBA 轻量" };
+      if (canUse("mvt")) return { id: "mvt", label: "MVT 高精光流" };
+      return { id: "none", label: "原画直出" };
+    }
+    if (cur === "drba_lite" || cur === "svp") {
+      if (canUse("mvt")) return { id: "mvt", label: "MVT 高精光流" };
+      return { id: "none", label: "原画直出" };
+    }
+    if (cur === "mvt") {
+      return { id: "none", label: "原画直出" };
+    }
+    return null;
+  }
+
+  function evaluateFrameHealth(t: PlayerTelemetry) {
+    if (activePage.value !== "live" || playerState.value !== "playing" || t.paused) return;
+    const eng = config.value.engine.engine;
+    if (!["drba", "drba_lite", "rife", "mvt", "svp"].includes(eng)) return;
+    if (t.src_fps < 20 || t.out_fps < 1) return;
+
+    const dispHz = t.display_fps > 20 ? t.display_fps : doctor.value?.display_hz || 120;
+    // 60Hz/75Hz 显示器看 50~60fps 源时脚本会自动原画直出，不误报掉帧
+    if (dispHz <= 75 && t.src_fps >= 48) {
+      frameGuardLowStreak = 0;
+      return;
+    }
+
+    const now = Date.now();
+    if (!frameGuardStartedAt) {
+      frameGuardStartedAt = now;
+      frameGuardPrevDropped = t.dropped_frames;
+      return;
+    }
+    // 给引擎留 10 秒预热缓冲期（含首帧拉流与显卡升频）
+    if (now - frameGuardStartedAt < 10_000) {
+      frameGuardPrevDropped = t.dropped_frames;
+      return;
+    }
+
+    const sessionKey = `${t.platform || "huya"}:${t.room_id}:${eng}`;
+    if (frameGuardWarnedKey === sessionKey) return;
+
+    const expectedFps = Math.min(t.src_fps * 2, dispHz);
+    const deltaDrop = Math.max(0, t.dropped_frames - frameGuardPrevDropped);
+    frameGuardPrevDropped = t.dropped_frames;
+    frameGuardDropWindow.push(deltaDrop);
+    if (frameGuardDropWindow.length > 6) frameGuardDropWindow.shift();
+    const recentDrops = frameGuardDropWindow.reduce((a, b) => a + b, 0);
+
+    const fpsTooLow = expectedFps >= 50 && t.out_fps < expectedFps * 0.78;
+    const dropsTooHigh = recentDrops >= 18;
+
+    if (fpsTooLow || dropsTooHigh) {
+      frameGuardLowStreak += 1;
+    } else {
+      frameGuardLowStreak = Math.max(0, frameGuardLowStreak - 1);
+    }
+
+    if (frameGuardLowStreak >= 6) {
+      frameGuardWarnedKey = sessionKey;
+      const next = nextDowngradeEngine(eng);
+      const curShort = ENGINE_OPTIONS.find((o) => o.id === eng)?.short || eng;
+      if (next) {
+        showToast(
+          `当前「${curShort}」算力负载偏高（实时 ${Math.round(t.out_fps)}fps），建议切至更流畅档位`,
+          7500,
+          {
+            label: `一键切至 ${next.label}`,
+            onClick: () => {
+              switchEngine({ ...config.value.engine, engine: next.id });
+            },
+          }
+        );
+      }
+    }
+  }
+
   const isFavorited = computed(() => {
     if (!currentRoom.value) return false;
     return favorites.value.some(
@@ -507,6 +603,7 @@ export const useAppStore = defineStore("app", () => {
           ) {
             tauriBridge.setVideoAspect(telemetry.value.width, telemetry.value.height);
           }
+          evaluateFrameHealth(telemetry.value);
         } else if (msg.type === "player.shortcut") {
           handleMpvShortcut(msg.data.action);
         } else if (msg.type === "setup.progress") {
@@ -720,6 +817,8 @@ export const useAppStore = defineStore("app", () => {
       : null;
 
     currentRoom.value = fallbackRoom;
+    resetFrameGuard();
+    frameGuardWarnedKey = "";
     telemetry.value = {
       ...telemetry.value,
       state: "resolving",
@@ -801,6 +900,8 @@ export const useAppStore = defineStore("app", () => {
     await tauriBridge.hideContextMenu();
     await tauriBridge.setViewportBounds(0, 0, 0, 0, false);
     await api.stopPlayer();
+    resetFrameGuard();
+    frameGuardWarnedKey = "";
     isRecording.value = false;
     recordingPath.value = "";
     playerState.value = "idle";
@@ -832,6 +933,7 @@ export const useAppStore = defineStore("app", () => {
     }
     playerState.value = "resolving";
     statusMessage.value = "正在切换引擎并重载画面...";
+    resetFrameGuard();
     try {
       const hwnd = await tauriBridge.getViewportHwnd();
       const res = await api.reloadEngine({

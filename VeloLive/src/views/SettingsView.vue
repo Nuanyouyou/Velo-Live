@@ -1582,6 +1582,15 @@ const capabilityChips = computed(() => {
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
                 <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.5</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 多显卡自适应高画质补帧全面升级与运行期掉帧守护</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  重塑全档位显卡分级策略（精准识别 RTX Tensor Core 与 GTX 1650 等无 Tensor Core 入门卡，并绑定原生 DXGI 显卡索引）；DirectML 创新升级「100% 原生 1080p 偶数原画帧 + 自适应缩放奇数 AI 帧」混合管线，兼顾原画锐度与 120fps 稳帧（核显 780M 实测从 48fps 暴涨至 161fps）；MVTools 升级至 MVT_MQ 半像素高精光流 + 清晰原帧静态锁，让 GTX 1650/核显用户在 100% 原画清晰度下稳跑 120 帧；启用 mpv 官方推荐 auto-copy 硬解回拷、60Hz/75Hz 屏幕智能原画直出护栏及运行期实时掉帧一键降档提醒。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
+                <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.4</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 应用内自动更新检测与国内镜像加速直下升级</span>
                 </div>

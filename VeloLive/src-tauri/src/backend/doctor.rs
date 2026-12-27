@@ -56,21 +56,38 @@ pub fn run_environment_doctor(mpv_path_str: &str, preferred_backend: &str) -> Do
             detail.push_str(&format!(" · 驱动 {driver_version}"));
         }
         detail.push_str(&format!(" · 屏幕 {display_hz}Hz"));
-        let hint = match g.vendor.as_str() {
-            "nvidia" if g.supports_cuda_trt => {
-                "支持 NVIDIA TensorRT FP16 满血补帧与 DirectML 通用补帧；RTX 显卡同时支持硬件 RTX VSR 超分。".to_string()
+        let mut hint = match g.vendor.as_str() {
+            "nvidia" if g.supports_rtx_vsr && g.tier == "high" => {
+                "支持 NVIDIA TensorRT FP16 满血 1080p 120fps 补帧与 RTX VSR 超分。".to_string()
+            }
+            "nvidia" if g.supports_rtx_vsr => {
+                "支持 NVIDIA TensorRT 加速（推荐使用 DRBA 轻量模式保证 120fps 稳帧不掉帧）与 RTX VSR 超分。".to_string()
+            }
+            "nvidia" if g.tier == "entry" => {
+                "该显卡不含 Tensor Core，默认推荐 MVTools 原画 1080p 高精光流补帧（不卡顿且零画质损失）；亦支持 DirectML 混合高画质 DRBA 轻量模式。".to_string()
+            }
+            "nvidia" => {
+                "支持 DirectML 混合全分辨率 DRBA 轻量补帧与 MVTools 原画光流补帧。".to_string()
+            }
+            "amd" if g.tier == "entry" || g.tier == "igpu" => {
+                "默认推荐 MVTools 原画 1080p 高精光流补帧（极低占用不掉帧）；亦支持 DirectML 混合高画质 DRBA 轻量补帧。".to_string()
             }
             "amd" => {
-                "已为 AMD 显卡启用 DirectML GPU 补帧加速（DRBA / RIFE 均可直接运行，无需 CUDA）。".to_string()
+                "已为 AMD 独显启用 DirectML 混合全分辨率 DRBA 轻量补帧（偶数帧 100% 原画，兼顾锐度与 120fps 稳帧）。".to_string()
             }
-            "intel" if g.is_discrete => {
-                "已为 Intel Arc 独显启用 DirectML GPU 补帧加速，支持 DRBA / RIFE 实时高刷补帧。".to_string()
+            "intel" if g.is_discrete && g.tier != "entry" => {
+                "已为 Intel Arc 独显启用 DirectML 混合全分辨率 DRBA 轻量补帧。".to_string()
             }
             "intel" => {
-                "检测到集成核显，推荐使用 MVTools CPU 流畅补帧或 DRBA 轻量模式（DirectML）。".to_string()
+                "检测到集成核显或入门卡，默认推荐 MVTools 原画 1080p 高精光流补帧；亦支持 DirectML 混合高画质 DRBA 轻量模式。".to_string()
             }
             _ => "支持通用原画播放与 MVTools 流畅补帧。".to_string(),
         };
+        if display_hz <= 75 {
+            hint.push_str(&format!(
+                " 当前显示器为 {display_hz}Hz：观看 60fps 直播将自动原画直出省电不卡顿，30fps 直播自动补帧至 60fps。"
+            ));
+        }
         checks.push(DoctorCheckItem {
             id: "gpu".into(),
             name: format!("显卡与显示设备（{}）", vendor_label(&g.vendor)),
@@ -176,7 +193,7 @@ pub fn run_environment_doctor(mpv_path_str: &str, preferred_backend: &str) -> Do
 
     // 4. 加速引擎就绪状态（NVIDIA 显示 TensorRT 缓存；A/I 卡显示 DirectML 即开即用状态）
     let (active_backend, recommended_engine, recommended_pack, available_engines) =
-        compute_engine_matrix(primary.as_ref(), &runtime, preferred_backend);
+        compute_engine_matrix(primary.as_ref(), &runtime, preferred_backend, display_hz);
 
     if active_backend == "trt" {
         if runtime.trt_cache_count > 0 {
