@@ -269,6 +269,7 @@ struct MpvInner {
     proc: Option<Child>,
     ipc: Option<MpvIpcClient>,
     use_vsr: bool,
+    vsr_stacked: bool,
     active_backend: String,
     last_dblclick: i64,
     last_esc: i64,
@@ -290,6 +291,7 @@ impl MpvController {
                 proc: None,
                 ipc: None,
                 use_vsr: false,
+                vsr_stacked: false,
                 active_backend: "none".to_string(),
                 last_dblclick: 0,
                 last_esc: 0,
@@ -311,6 +313,10 @@ impl MpvController {
             .lock()
             .map(|g| g.active_backend.clone())
             .unwrap_or_else(|_| "none".to_string())
+    }
+
+    pub fn vsr_stacked(&self) -> bool {
+        self.inner.lock().map(|g| g.vsr_stacked).unwrap_or(false)
     }
 
     pub fn is_running(&self) -> bool {
@@ -337,6 +343,7 @@ impl MpvController {
         gpu_device_id: u32,
         gpu_tier: &str,
         display_hz: u32,
+        supports_rtx_vsr: bool,
         visual_cfg: &VisualConfig,
         danmaku_cfg: &DanmakuConfig,
     ) -> Result<MpvIpcClient, String> {
@@ -421,6 +428,12 @@ impl MpvController {
             engine_cfg.engine.as_str(),
             "drba" | "drba_lite" | "rife" | "mvt" | "svp"
         ) && resolved_backend != "none";
+        let use_vsr_stack = use_interp && engine_cfg.vsr_stack && supports_rtx_vsr;
+        let any_vsr = use_vsr || use_vsr_stack;
+        let scale_str = format!("{:.7}", engine_cfg.vsr_scale.max(1.1))
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_string();
         let mut vf_chain: Vec<String> = Vec::new();
 
         if use_interp {
@@ -446,12 +459,14 @@ impl MpvController {
                 "vapoursynth=file=\"{}\":buffered-frames=8",
                 to_posix_path(script_path)
             ));
+            if use_vsr_stack {
+                // 叠加 NVIDIA RTX VSR 超分：必须串联在 VapourSynth 补帧之后，并锁定 gpu-api=d3d11 + format=nv12 防止紫屏
+                args.push("--gpu-api=d3d11".into());
+                vf_chain.push(format!("d3d11vpp=scale={scale_str}:scaling-mode=nvidia:format=nv12"));
+            }
         } else if use_vsr {
             args.push("--hwdec=d3d11va".into());
-            let scale_str = format!("{:.7}", engine_cfg.vsr_scale)
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
+            args.push("--gpu-api=d3d11".into());
             // 必须使用 format=nv12：在 mpv gpu-next / d3d11 下 format=bgra 会导致 D3D11 CreateShaderResourceView 报 0x80070057 并渲染纯紫屏
             vf_chain.push(format!("d3d11vpp=scale={scale_str}:scaling-mode=nvidia:format=nv12"));
             args.push("--glsl-shaders-clr".into());
@@ -465,7 +480,7 @@ impl MpvController {
 
         if visual_cfg.cs_tune {
             args.push("--target-trc=srgb".into());
-            if !use_vsr {
+            if !any_vsr {
                 args.push("--scale=spline36".into());
                 args.push("--cscale=spline36".into());
                 args.push(format!(
@@ -548,7 +563,8 @@ impl MpvController {
         if let Ok(mut guard) = self.inner.lock() {
             guard.proc = Some(child);
             guard.ipc = Some(ipc.clone());
-            guard.use_vsr = use_vsr;
+            guard.use_vsr = any_vsr;
+            guard.vsr_stacked = use_vsr_stack;
             guard.active_backend = resolved_backend.to_string();
             guard.last_dblclick = 0;
             guard.last_esc = 0;

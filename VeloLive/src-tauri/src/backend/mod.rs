@@ -436,6 +436,7 @@ impl EngineContext {
                                     room_id: s.room_id.clone(),
                                     engine: s.engine_cfg.engine.clone(),
                                     gpu_backend: ctx.mpv.active_backend(),
+                                    vsr_stacked: ctx.mpv.vsr_stacked(),
                                     quality: s.quality.clone(),
                                     line_name,
                                     quality_label,
@@ -508,9 +509,13 @@ impl EngineContext {
             eng.gpu_device_id,
         );
 
+        let supports_rtx_vsr = primary_gpu
+            .as_ref()
+            .map(|g| g.supports_rtx_vsr)
+            .unwrap_or(false);
+
         // 非 RTX 显卡误选 RTX VSR 时安全回退为原画直出，防止 MPV 启动失败
-        if eng.engine == "vsr" && !primary_gpu.as_ref().map(|g| g.supports_rtx_vsr).unwrap_or(false)
-        {
+        if eng.engine == "vsr" && !supports_rtx_vsr {
             resolved_backend = "none".to_string();
         }
 
@@ -519,18 +524,24 @@ impl EngineContext {
             "drba" | "drba_lite" | "rife" | "mvt" | "svp"
         ) && resolved_backend != "none"
         {
-            let status_msg = match resolved_backend.as_str() {
-                "trt" if runtime.trt_cache_count == 0 => {
-                    "正在启动 TensorRT 补帧引擎（首次运行需编译显卡专属缓存）..."
-                }
-                "trt" => "正在启动 NVIDIA TensorRT 120fps 补帧引擎...",
-                "dml" => "正在启动 DirectML GPU 跨显卡补帧引擎...",
-                "vulkan" => "正在启动 Vulkan GPU 补帧引擎...",
-                "svp" => "正在启动 SVPflow 光流补帧引擎...",
-                "mvt" => "正在启动 MVTools 通用光流补帧引擎...",
-                _ => "正在启动 MPV 播放核心...",
+            let stack_suffix = if eng.vsr_stack && supports_rtx_vsr {
+                " + RTX VSR 超分"
+            } else {
+                ""
             };
-            self.set_state_and_emit("compiling_trt", status_msg);
+            let base_msg = match resolved_backend.as_str() {
+                "trt" if runtime.trt_cache_count == 0 => {
+                    "正在启动 TensorRT 补帧引擎（首次运行需编译显卡专属缓存）"
+                }
+                "trt" => "正在启动 NVIDIA TensorRT 120fps 补帧引擎",
+                "dml" => "正在启动 DirectML GPU 跨显卡补帧引擎",
+                "vulkan" => "正在启动 Vulkan GPU 补帧引擎",
+                "svp" => "正在启动 SVPflow 光流补帧引擎",
+                "mvt" => "正在启动 MVTools 通用光流补帧引擎",
+                _ => "正在启动 MPV 播放核心",
+            };
+            let status_msg = format!("{base_msg}{stack_suffix}...");
+            self.set_state_and_emit("compiling_trt", &status_msg);
         } else {
             self.set_state_and_emit("starting", "正在启动 MPV 播放核心...");
         }
@@ -546,6 +557,7 @@ impl EngineContext {
             gpu_dev_id,
             gpu_tier,
             display_hz,
+            supports_rtx_vsr,
             &vis,
             &dm,
         ) {

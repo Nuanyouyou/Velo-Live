@@ -171,6 +171,7 @@ export const useAppStore = defineStore("app", () => {
       pre_clean_crosshair: true,
       odd_sharpness: true,
       vsr_scale: 1.3333333,
+      vsr_stack: false,
     },
   });
 
@@ -327,6 +328,7 @@ export const useAppStore = defineStore("app", () => {
     state: "idle",
     room_id: "",
     engine: "drba",
+    vsr_stacked: false,
     quality: "best",
     line_name: "",
     quality_label: "",
@@ -397,8 +399,9 @@ export const useAppStore = defineStore("app", () => {
       resetFrameGuard();
       return;
     }
-    if (frameGuardLastEngine !== eng) {
-      frameGuardLastEngine = eng;
+    const engKey = `${eng}:${t.vsr_stacked ? "vsr" : "base"}`;
+    if (frameGuardLastEngine !== engKey) {
+      frameGuardLastEngine = engKey;
       resetFrameGuard();
     }
     if (t.src_fps < 20 || t.out_fps < 1) return;
@@ -422,7 +425,7 @@ export const useAppStore = defineStore("app", () => {
       return;
     }
 
-    const sessionKey = `${t.platform || "huya"}:${t.room_id}:${eng}`;
+    const sessionKey = `${t.platform || "huya"}:${t.room_id}:${eng}:${t.vsr_stacked ? "vsr" : "base"}`;
     if (frameGuardWarnedKey === sessionKey) return;
 
     const expectedFps = Math.min(t.src_fps * 2, dispHz);
@@ -443,8 +446,21 @@ export const useAppStore = defineStore("app", () => {
 
     if (frameGuardLowStreak >= 8) {
       frameGuardWarnedKey = sessionKey;
-      const next = nextDowngradeEngine(eng);
       const curShort = ENGINE_OPTIONS.find((o) => o.id === eng)?.short || eng;
+      if (t.vsr_stacked) {
+        showToast(
+          `当前「${curShort} + RTX VSR」显卡负载偏高（实时 ${Math.round(t.out_fps)}fps），建议关闭叠加超分或改用 MVT 120 / DRBA 轻量`,
+          7800,
+          {
+            label: "关闭叠加 VSR",
+            onClick: () => {
+              switchEngine({ ...config.value.engine, vsr_stack: false });
+            },
+          }
+        );
+        return;
+      }
+      const next = nextDowngradeEngine(eng);
       if (next) {
         showToast(
           `当前「${curShort}」算力负载偏高（实时 ${Math.round(t.out_fps)}fps），建议切至更流畅档位`,
@@ -467,6 +483,13 @@ export const useAppStore = defineStore("app", () => {
         f.platform === currentRoom.value?.platform &&
         f.room_id === currentRoom.value?.room_id
     );
+  });
+
+  const supportsRtxVsr = computed(() => {
+    const gpus = doctor.value?.gpus || [];
+    if (gpus.some((g) => g.supports_rtx_vsr)) return true;
+    const vsrMeta = doctor.value?.available_engines?.find((e) => e.id === "vsr");
+    return Boolean(vsrMeta?.available);
   });
 
   // 按当前显卡与运行库能力动态整理引擎选项（隐藏不支持的 RTX VSR / 未安装的 SVPflow）
@@ -690,7 +713,7 @@ export const useAppStore = defineStore("app", () => {
         if (st.selected_quality) selectedQuality.value = st.selected_quality;
         if (st.engine?.engine) {
           config.value.engine = st.engine;
-          frameGuardLastEngine = st.engine.engine;
+          frameGuardLastEngine = `${st.engine.engine}:${st.engine.vsr_stack ? "vsr" : "base"}`;
         }
         if (currentRoom.value && st.stream_lines?.length) {
           currentRoom.value.stream_lines = st.stream_lines;
@@ -1200,6 +1223,7 @@ export const useAppStore = defineStore("app", () => {
     runStreamerSearch,
     closeSearchPanel,
     adaptiveEngineOptions,
+    supportsRtxVsr,
     enabledDiscoverPlatforms,
     toggleStatsMonitor,
     setMiniMode,

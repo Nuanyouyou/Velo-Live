@@ -4,6 +4,19 @@
 
 ---
 
+## [2026-12-28] — PC `v2.3.8` — 新增可选「叠加 RTX VSR 超分」开关（RTX 显卡专属）
+
+### Windows PC 桌面端（`v2.3.8`）
+- **新增补帧后叠加 NVIDIA RTX VSR 硬件超分管线（`models.rs` / `mpv.rs` / `backend/mod.rs`）**：
+  - 在 `EngineConfig` 中新增 `vsr_stack: bool`（默认 `false`），`PlayerTelemetry` 新增 `vsr_stacked: bool` 实时反映生效状态；
+  - 仅在检测到 NVIDIA RTX 显卡（`supports_rtx_vsr == true`）且处于补帧模式时激活：自动将 `d3d11vpp=scale=...:scaling-mode=nvidia:format=nv12` 串联在 `vapoursynth=...` 补帧滤镜之后，锁定 `--gpu-api=d3d11` 并自动停用 RCAS 着色器以避免双重锐化白边；非 RTX 显卡与非补帧模式自动安全屏蔽。
+  - 实机 1440p60 直播流 `mpv.exe` 验证：`MVT 120 + RTX VSR` 与 `DRBA 轻量 + RTX VSR` 均稳锁 **`120.0 fps`**、`2560×1440`、`NVIDIA RTX Super Resolution enabled.`、零 D3D11 报错。
+- **全场景 UI 开关与智能护栏联动（`BarPopoverView.vue` / `FullscreenHudView.vue` / `PlayerControls.vue` / `LiveDrawer.vue` / `SettingsView.vue` / `StatsMonitorView.vue` / `stores/app.ts` / `hud.rs`）**：
+  - 底部补帧选单（无滚动条、恒定高度防闪烁）、全屏/窗口全屏 HUD、右侧「画面」抽屉与「偏好设置 → 播放与补帧」均新增 RTX 专属 **「叠加 RTX VSR 超分」** 开关，并按当前补帧模式动态提示算力适配建议（`MVT 120` 零冲突最稳 / `DRBA 轻量` 搭配低中档 / `DRBA 120` 需 4070 Ti+）；
+  - 底部状态胶囊实时显示 `+ VSR`，画质监控浮窗实时显示 `+ RTX VSR` 与解码渲染管线；若用户在高负载组合（如 `DRBA 120 + VSR`）下持续掉帧，运行期掉帧守护提供 **「关闭叠加 VSR」** 一键恢复。
+
+---
+
 ## [2026-12-28] — PC `v2.3.7` — 根治 RIFE 120 冻屏卡死、全系四档补帧性能与画质升级、补帧选单无滚动零闪烁与 RTX VSR 指引
 
 ### Windows PC 桌面端（`v2.3.7`）

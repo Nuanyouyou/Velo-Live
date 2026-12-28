@@ -54,8 +54,17 @@ const activeQualityLabel = computed(() => {
   return found ? found.label : "蓝光原画";
 });
 
+const isInterpActive = computed(() =>
+  ["drba", "drba_lite", "rife", "mvt", "svp"].includes(store.config.engine.engine)
+);
+
 const activeEngineShort = computed(() => {
-  return ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 120";
+  const base =
+    ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 120";
+  if (isInterpActive.value && store.config.engine.vsr_stack && store.supportsRtxVsr) {
+    return `${base} + VSR`;
+  }
+  return base;
 });
 
 const activeAspectShort = computed(() => {
@@ -129,7 +138,8 @@ function calcPopoverDimensions(kind: PopoverKind): { w: number; h: number } {
   }
   if (kind === "engine") {
     const rows = Math.max(1, store.adaptiveEngineOptions.length);
-    return { w: 326, h: Math.max(384, 60 + rows * 56) };
+    const vsrRowExtra = store.supportsRtxVsr || store.config.engine.vsr_stack ? 64 : 0;
+    return { w: 326, h: Math.max(384, 60 + rows * 56 + vsrRowExtra) };
   }
   return { w: 222, h: 44 + ASPECT_OPTIONS.length * 32 };
 }

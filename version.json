@@ -3,16 +3,16 @@
   "updated_at": "2026-12-28",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.7",
-    "tag": "v2.3.7",
+    "version": "2.3.8",
+    "tag": "v2.3.8",
     "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.7",
-    "setup_name": "Velo-Live-2.3.7-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.7/Velo-Live-2.3.7-win-x64-setup.exe",
-    "size_bytes": 4513169,
-    "portable_name": "Velo-Live-2.3.7-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.7/Velo-Live-2.3.7-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.7）\n- 彻底根治 RIFE 120 直播画面冻屏卡死（吞吐提速 3.5 倍：58 → 200+ fps）：改用 RIFE v4.6 混合全分辨率管线（1080p 原画偶数帧 + 810p/720p 奇数 AI 帧），1440p60 实机真流连续测试稳锁 120fps。\n- 全系四档补帧性能与画质全面升级：DRBA 120 / DRBA 轻量 / RIFE 120 / MVT 120 统一采用原生 AVX2 MaskedMerge 静态原画锁；DRBA 轻量在 TensorRT 下启用 720p 混合奇数帧（吞吐 +33.5%）；MVT 120 升级逐像素 FlowFPS 光流显著消除方块撕裂。\n- 修复补帧选单上下滚动条与悬停「模式说明」弹跳闪烁：补帧模式直接全量展示无滚动条（仅模式说明内部滚动），展开/收起保持恒定高度与单次原子坐标锚定。\n- 在模式说明与偏好设置中补充 NVIDIA RTX VSR 需先在 NVIDIA App（系统 → 视频 → RTX 视频增强 → 超分辨率）开启的清晰指引。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.8",
+    "setup_name": "Velo-Live-2.3.8-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.8/Velo-Live-2.3.8-win-x64-setup.exe",
+    "size_bytes": 4515349,
+    "portable_name": "Velo-Live-2.3.8-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.8/Velo-Live-2.3.8-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.8）\n- 新增可选「叠加 RTX VSR 超分」开关（NVIDIA RTX 显卡专属，非 RTX 显卡自动隐藏）：同步接入底部补帧选单、全屏/窗口全屏 HUD、直播间右侧画面抽屉与偏好设置，开启后可在补帧之后自动串联 D3D11 RTX VSR 超分并停用 RCAS 避免双重锐化白边。\n- 针对 720p / 低码率糊流可同时享受 120 帧与高清超分（实测推荐搭配 MVT 120 零算力争抢最稳，或 DRBA 轻量均衡流畅；1440p 原画高码率流日常建议关闭省电）。\n- 视频画质监控浮窗、底部控制栏胶囊与运行期掉帧守护全面适配叠加状态（实时显示「+ RTX VSR」，算力超载时支持一键关闭叠加超分）。"
   },
   "android": {
     "version": "1.5.2",

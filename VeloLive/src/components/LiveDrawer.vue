@@ -125,7 +125,7 @@ function selectEngineCard(id: EngineType) {
   store.switchEngine({ ...store.config.engine, engine: id });
 }
 
-function toggleEngineFlag(key: "hud_lock" | "pre_clean_crosshair" | "odd_sharpness") {
+function toggleEngineFlag(key: "hud_lock" | "pre_clean_crosshair" | "odd_sharpness" | "vsr_stack") {
   store.switchEngine({ ...store.config.engine, [key]: !store.config.engine[key] });
 }
 
@@ -512,6 +512,30 @@ function selectAspect(mode: AspectMode) {
               @click="toggleEngineFlag('odd_sharpness')"
             />
           </div>
+          <div
+            v-if="store.supportsRtxVsr || store.config.engine.vsr_stack"
+            class="pt-2 border-t border-[var(--border-subtle)] space-y-1"
+          >
+            <div class="flex items-center justify-between text-[var(--text-primary)]">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span>叠加 RTX VSR 超分</span>
+                <span class="px-1.5 py-[1px] rounded bg-emerald-500/15 text-emerald-500 text-[9.5px] font-medium shrink-0">
+                  RTX
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="Boolean(store.config.engine.vsr_stack)"
+                aria-label="叠加 RTX VSR 超分"
+                class="velo-switch"
+                @click="toggleEngineFlag('vsr_stack')"
+              />
+            </div>
+            <p class="text-[10.5px] text-[var(--text-muted)] leading-snug">
+              适合 720p/低码率源；推荐搭配 MVT 120 或 DRBA 轻量（需在 NVIDIA App 开启超分辨率）。
+            </p>
+          </div>
         </div>
 
         <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2">
@@ -548,7 +572,7 @@ function selectAspect(mode: AspectMode) {
             </button>
           </div>
 
-          <div v-if="store.config.engine.engine !== 'vsr'">
+          <div v-if="store.config.engine.engine !== 'vsr' && !(store.config.engine.vsr_stack && store.supportsRtxVsr)">
             <div class="flex justify-between mb-1 text-[var(--text-secondary)]">
               <span>RCAS 锐化</span>
               <span class="font-mono-tech text-[var(--text-primary)]">{{ store.config.visual.rcas_sharpness.toFixed(2) }}</span>
@@ -562,6 +586,12 @@ function selectAspect(mode: AspectMode) {
               class="w-full"
               @input="store.updateVisualLive({ rcas_sharpness: Number(($event.target as HTMLInputElement).value) })"
             />
+          </div>
+          <div
+            v-else-if="store.config.engine.engine !== 'vsr'"
+            class="text-[11px] text-[var(--text-muted)] leading-snug"
+          >
+            已叠加 RTX VSR 超分，自动停用 RCAS 锐化以避免双重锐化白边。
           </div>
 
           <div>

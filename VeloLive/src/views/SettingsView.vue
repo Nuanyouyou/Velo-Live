@@ -1205,6 +1205,9 @@ const capabilityChips = computed(() => {
                 <span>· <strong>AMD / Intel / 边玩游戏边看</strong>：选「DRBA 轻量补帧」更省显卡</span>
                 <span>· <strong>核显 / 轻薄本</strong>：选「MVTools 流畅补帧」或「原画直出」</span>
                 <span>· <strong>只想要更清晰的画质、不补帧</strong>：RTX 显卡选「RTX VSR 超分」（需在 NVIDIA App 开启超分辨率）</span>
+                <span v-if="store.supportsRtxVsr" class="sm:col-span-2">
+                  · <strong>720p / 低码率糊流同时要 120 帧 + 高清</strong>：选「MVT 120」或「DRBA 轻量」并开启下方「叠加 RTX VSR 超分」
+                </span>
               </div>
             </div>
 
@@ -1276,6 +1279,30 @@ const capabilityChips = computed(() => {
                 aria-label="奇数插值帧锐度补偿"
                 class="velo-switch"
                 @click="draft.engine.odd_sharpness = !draft.engine.odd_sharpness"
+              />
+            </div>
+            <div
+              v-if="store.supportsRtxVsr || draft.engine.vsr_stack"
+              class="flex items-center justify-between gap-4 pt-2.5 border-t border-[var(--border-subtle)] text-[var(--text-primary)]"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span>补帧同时叠加 NVIDIA RTX VSR 超分</span>
+                  <span class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[10px] font-medium">
+                    RTX 专属
+                  </span>
+                </div>
+                <div class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                  仅在补帧模式下生效（自动停用 RCAS 避免双重锐化白边）。720p / 低码率源提升明显，推荐搭配「MVT 120」（零算力争抢最稳）或「DRBA 轻量」；原画 1440p 流提升有限且功耗偏高，日常建议关闭。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="Boolean(draft.engine.vsr_stack)"
+                aria-label="补帧同时叠加 NVIDIA RTX VSR 超分"
+                class="velo-switch shrink-0"
+                @click="draft.engine.vsr_stack = !draft.engine.vsr_stack"
               />
             </div>
             <div class="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[var(--text-primary)]">
@@ -1581,6 +1608,24 @@ const capabilityChips = computed(() => {
             <div class="text-[13px] font-medium text-[var(--text-primary)]">版本迭代记录</div>
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.8</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 新增可选「叠加 RTX VSR 超分」开关（RTX 显卡专属）</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  面向 NVIDIA RTX 显卡新增可选「叠加 RTX VSR 超分」开关（同步接入底部补帧选单、全屏 HUD、右侧画面抽屉与偏好设置，非 RTX 显卡自动隐藏）：开启后在 VapourSynth 补帧管线后自动串联 D3D11 RTX VSR 超分并停用 RCAS 避免双重锐化白边，画质监控与状态胶囊实时显示「+ RTX VSR」，让 720p/低码率源同时享受 120 帧与高清超分（推荐搭配 MVT 120 或 DRBA 轻量）。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.7</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 根治 RIFE 120 冻屏卡死、全系补帧升级与模式选单零闪烁</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  RIFE 120 升级 RIFE v4.6 混合全分辨率管线（吞吐由 58fps 跃升至 200+fps，彻底根治冻屏）；全系四档补帧改用 AVX2 原生 MaskedMerge 静态原画锁，DRBA 轻量 TRT 提速 33.5%，MVT 120 升级逐像素 FlowFPS 光流消除块状撕裂；补帧选单全量展示无滚动条、悬停「模式说明」彻底零闪烁，并补充 NVIDIA App RTX VSR 开启指引。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
                 <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.6</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 修复 RIFE/MVT 补帧、RTX VSR 紫屏、掉帧误报并新增直播间模式详解浮层</span>

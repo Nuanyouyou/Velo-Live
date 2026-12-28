@@ -34,7 +34,8 @@ const tel = ref<PlayerTelemetry>({
 const fpsHistory = ref<number[]>([]);
 
 const engineName = computed(() => {
-  return ENGINE_OPTIONS.find((o) => o.id === tel.value.engine)?.name || tel.value.engine;
+  const base = ENGINE_OPTIONS.find((o) => o.id === tel.value.engine)?.name || tel.value.engine;
+  return tel.value.vsr_stacked ? `${base} + RTX VSR` : base;
 });
 
 const resolutionText = computed(() => {
@@ -48,16 +49,17 @@ const decodePipelineText = computed(() => {
     tel.value.hwdec && tel.value.hwdec !== "no"
       ? `硬解 (${tel.value.hwdec})`
       : "CPU 解码";
-  if (be === "trt") return `${decLabel} + TensorRT GPU 光流`;
-  if (be === "dml") return `${decLabel} + DirectML GPU 光流`;
-  if (be === "vulkan") return `${decLabel} + Vulkan GPU 光流`;
-  if (be === "svp") return `${decLabel} + SVPflow OpenCL 光流`;
-  if (be === "mvt") return `${decLabel} + MVTools 高精光流`;
+  const vsrSuffix = tel.value.vsr_stacked ? " + RTX VSR" : "";
+  if (be === "trt") return `${decLabel} + TensorRT GPU 光流${vsrSuffix}`;
+  if (be === "dml") return `${decLabel} + DirectML GPU 光流${vsrSuffix}`;
+  if (be === "vulkan") return `${decLabel} + Vulkan GPU 光流${vsrSuffix}`;
+  if (be === "svp") return `${decLabel} + SVPflow OpenCL 光流${vsrSuffix}`;
+  if (be === "mvt") return `${decLabel} + MVTools 高精光流${vsrSuffix}`;
   if (be === "vsr" || tel.value.engine === "vsr") {
     return "D3D11 硬解 + NVIDIA RTX VSR";
   }
   if (["drba", "drba_lite", "rife"].includes(String(tel.value.engine))) {
-    return `${decLabel} + AI 光流补帧`;
+    return `${decLabel} + AI 光流补帧${vsrSuffix}`;
   }
   return tel.value.hwdec && tel.value.hwdec !== "no" ? `硬解 (${tel.value.hwdec})` : "软件解码";
 });

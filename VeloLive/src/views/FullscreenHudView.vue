@@ -53,6 +53,7 @@ const currentPlatform = ref<PlatformType>("huya");
 const reloading = ref(false);
 const selectedQuality = ref("best");
 const selectedEngine = ref<EngineType>("drba");
+const vsrStack = ref(false);
 const selectedAspect = ref<AspectMode>("auto");
 const engineAvail = ref<EngineAvailability[]>([]);
 const gpuSummary = ref("");
@@ -117,8 +118,27 @@ const activeQualityLabel = computed(() => {
   const found = activeLineQualities.value.find((q) => q.code === selectedQuality.value);
   return found ? found.label : "蓝光原画";
 });
+const supportsRtxVsr = computed(() =>
+  Boolean(engineAvail.value.find((a) => a.id === "vsr")?.available || vsrStack.value)
+);
+const isInterpSelected = computed(() =>
+  ["drba", "drba_lite", "rife", "mvt", "svp"].includes(selectedEngine.value)
+);
+const vsrStackHint = computed(() => {
+  if (!isInterpSelected.value) return "仅在补帧模式下生效（需 NVIDIA App 开启超分辨率）";
+  if (selectedEngine.value === "mvt") return "CPU 补帧 + GPU 超分零冲突，720p/低码率最稳";
+  if (selectedEngine.value === "drba_lite") return "推荐搭配 NVIDIA App「质量：低/中」档位";
+  if (selectedEngine.value === "drba" || selectedEngine.value === "rife") {
+    return "高算力负载 · 建议 RTX 4070 Ti / 4080+ 独显";
+  }
+  return "补帧后叠加 RTX AI 超分（需 NVIDIA App 开启超分辨率）";
+});
 const activeEngineShort = computed(() => {
-  return ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA 120";
+  const base = ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA 120";
+  if (isInterpSelected.value && vsrStack.value && supportsRtxVsr.value) {
+    return `${base} + VSR`;
+  }
+  return base;
 });
 const visibleEngines = computed(() => {
   const byId = new Map(engineAvail.value.map((a) => [a.id, a]));
@@ -163,13 +183,17 @@ async function syncStatus() {
     dmBold.value = fullCfg.danmaku.bold;
     dmOutline.value = fullCfg.danmaku.outline;
     selectedEngine.value = fullCfg.engine.engine;
+    vsrStack.value = Boolean(fullCfg.engine.vsr_stack);
     selectedAspect.value = fullCfg.visual.aspect_mode || "auto";
 
     const st = await api.getPlayerStatus();
     if (st.platform) currentPlatform.value = st.platform;
     if (st.stream_lines?.length) streamLines.value = st.stream_lines;
     if (st.selected_quality) selectedQuality.value = st.selected_quality;
-    if (st.engine?.engine) selectedEngine.value = st.engine.engine;
+    if (st.engine?.engine) {
+      selectedEngine.value = st.engine.engine;
+      vsrStack.value = Boolean(st.engine.vsr_stack);
+    }
     if (!engineAvail.value.length) {
       api.getDoctor().then((d) => {
         engineAvail.value = d.available_engines || [];
@@ -347,6 +371,17 @@ async function chooseEngine(eng: EngineType) {
   await tauriBridge.dispatchPlayerAction("sync_player");
 }
 
+async function toggleVsrStack() {
+  if (!isInterpSelected.value) return;
+  closeMenu();
+  if (!fullCfg) fullCfg = await api.getConfig();
+  const next = !vsrStack.value;
+  vsrStack.value = next;
+  fullCfg.engine.vsr_stack = next;
+  await api.reloadEngine({ engine: fullCfg.engine, quality: selectedQuality.value });
+  await tauriBridge.dispatchPlayerAction("sync_player");
+}
+
 async function chooseAspect(mode: AspectMode) {
   closeMenu();
   selectedAspect.value = mode;
@@ -496,6 +531,45 @@ async function enterWindowFullscreen() {
           </div>
           <Check v-if="selectedEngine === opt.id" class="w-3.5 h-3.5 text-[var(--accent)] shrink-0 mt-0.5" />
         </button>
+
+        <!-- RTX 专属：补帧叠加 RTX VSR 超分开关 -->
+        <div
+          v-if="supportsRtxVsr"
+          class="mt-1 pt-1.5 px-2.5 pb-1 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2.5"
+          :class="!isInterpSelected ? 'opacity-50' : ''"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="font-medium text-[11.5px] text-[var(--text-primary)] truncate">
+                叠加 RTX VSR 超分
+              </span>
+              <span
+                v-if="vsrStack && isInterpSelected"
+                class="text-[9px] font-medium px-1.5 py-[1px] rounded-full bg-emerald-500/15 text-emerald-500 shrink-0"
+              >
+                已叠加
+              </span>
+              <span
+                v-else
+                class="text-[9px] font-medium px-1.5 py-[1px] rounded-full bg-[var(--bg-surface-alt)] text-[var(--text-muted)] shrink-0"
+              >
+                可选
+              </span>
+            </div>
+            <div class="text-[10px] text-[var(--text-muted)] mt-0.5 leading-snug truncate">
+              {{ vsrStackHint }}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :disabled="!isInterpSelected"
+            :aria-checked="vsrStack && isInterpSelected"
+            aria-label="叠加 RTX VSR 超分"
+            class="velo-switch shrink-0"
+            @click.stop="toggleVsrStack"
+          />
+        </div>
       </div>
 
       <div v-else-if="activeMenu === 'aspect'" class="p-1.5 space-y-0.5">
@@ -631,7 +705,7 @@ async function enterWindowFullscreen() {
     <!-- 全屏 / 窗口全屏下隔壁弹出的补帧/超分模式详细说明卡片（保留内部滑动） -->
     <div
       v-if="showEngineGuide"
-      class="popover-enter absolute bottom-[66px] max-h-[416px] overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl border border-[var(--border-subtle)] p-3 text-[11.5px] text-[var(--text-primary)] space-y-2 z-30"
+      class="popover-enter absolute bottom-[66px] max-h-[462px] overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl border border-[var(--border-subtle)] p-3 text-[11.5px] text-[var(--text-primary)] space-y-2 z-30"
       :style="{
         left: `${guideLeftPx}px`,
         width: '342px',
@@ -698,6 +772,31 @@ async function enterWindowFullscreen() {
           </div>
           <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
             {{ opt.desc }}
+          </p>
+        </div>
+
+        <div
+          v-if="supportsRtxVsr"
+          class="p-2.5 rounded-xl border transition-colors"
+          :class="
+            vsrStack && isInterpSelected
+              ? 'bg-emerald-500/10 border-emerald-500/35'
+              : 'bg-[var(--bg-surface)]/80 border-[var(--border-subtle)]'
+          "
+        >
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="font-semibold text-[11.5px] text-[var(--text-primary)]">
+              叠加 RTX VSR 超分（进阶开关）
+            </span>
+            <span class="text-[9.5px] font-mono-tech text-[var(--text-muted)] shrink-0">
+              RTX 专属
+            </span>
+          </div>
+          <div class="text-[10.5px] font-medium text-[var(--accent)] mt-0.5">
+            720p / 低码率糊流同时享受 120 帧与高清超分
+          </div>
+          <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
+            在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。实测「MVT 120 + VSR」CPU/GPU 零争抢最稳；「DRBA 轻量 + VSR」均衡流畅；「DRBA 120 + VSR」仅建议 RTX 4070 Ti / 4080+ 桌面独显。原画 1440p 高码率流提升有限，建议日常关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
           </p>
         </div>
       </div>

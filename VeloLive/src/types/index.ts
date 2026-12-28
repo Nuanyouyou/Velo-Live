@@ -1,6 +1,6 @@
 export const APP_META = {
   name: "流帧直播 · Velo Live",
-  version: "2.3.7",
+  version: "2.3.8",
   build: "2026.12.28",
   channel: "Stable · Windows x64",
   arch: "Tauri v2 · Pure Rust · Vue 3",
@@ -82,6 +82,7 @@ export interface EngineConfig {
   pre_clean_crosshair: boolean;
   odd_sharpness: boolean;
   vsr_scale: number;
+  vsr_stack?: boolean;
 }
 
 export interface AppConfig {
@@ -176,6 +177,7 @@ export interface PlayerTelemetry {
   room_id: string;
   engine: EngineType | string;
   gpu_backend?: string;
+  vsr_stacked?: boolean;
   quality: string;
   line_name: string;
   quality_label: string;

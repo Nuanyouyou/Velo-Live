@@ -205,6 +205,8 @@ pub struct EngineConfig {
     pub odd_sharpness: bool,
     #[serde(default = "default_vsr_scale")]
     pub vsr_scale: f64,
+    #[serde(default)]
+    pub vsr_stack: bool,
 }
 
 impl Default for EngineConfig {
@@ -217,6 +219,7 @@ impl Default for EngineConfig {
             pre_clean_crosshair: true,
             odd_sharpness: true,
             vsr_scale: default_vsr_scale(),
+            vsr_stack: false,
         }
     }
 }
@@ -454,6 +457,8 @@ pub struct PlayerTelemetry {
     pub engine: String,
     #[serde(default)]
     pub gpu_backend: String,
+    #[serde(default)]
+    pub vsr_stacked: bool,
     pub quality: String,
     pub line_name: String,
     pub quality_label: String,

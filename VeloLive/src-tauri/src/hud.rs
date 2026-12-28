@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 
 const BOTTOM_HUD_WIDTH: f64 = 1260.0;
 const BOTTOM_HUD_HEIGHT_COMPACT: f64 = 66.0;
-const BOTTOM_HUD_HEIGHT_EXPANDED: f64 = 510.0;
+const BOTTOM_HUD_HEIGHT_EXPANDED: f64 = 554.0;
 const TOP_HUD_HEIGHT: f64 = 46.0;
 const CTX_MENU_WIDTH: f64 = 244.0;
 const CTX_MENU_HEIGHT: f64 = 404.0;
