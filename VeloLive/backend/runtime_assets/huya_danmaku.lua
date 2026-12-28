@@ -34,9 +34,10 @@ local active = {}
 local lane_last = {}
 local last_nonempty = false
 
--- 实际 OSD 像素尺寸与扣除黑边后的可见视频画面矩形
+-- 实际 OSD 像素尺寸、扣除黑边后的可见视频画面矩形与当前显示器物理高度（用于跨 DPI 窗口/小窗清晰度补偿）
 local osd_w = 1920
 local osd_h = 1080
+local disp_h = 1080.0
 local vx, vy, vw, vh = 0, 0, 1920, 1080
 local last_boost = 1.0
 
@@ -46,15 +47,27 @@ local function clamp(v, lo, hi)
     return v
 end
 
--- 仅在真正的小窗模式（等效 16:9 视频宽度 < 820px）时适度放大字号，保证小窗清晰易读；
--- 正常窗口、窗口全屏、屏幕全屏均严格保持 1.0x，使字幕占实际视频画面的比例与位置完全一致。
+local function update_display_height(val)
+    local n = tonumber(val)
+    if n and n >= 480 then
+        disp_h = n
+    end
+end
+
+-- 全屏 / 窗口全屏（视频高度占显示器 >= 88%）严格保持 1.0x 原字号；
+-- 普通窗口（~54% 屏高，约 1.33x）与小窗模式（~28%-32% 屏高，约 1.8x-2.3x）按占屏比平滑补偿放大，
+-- 自动兼容 1080p / 2K / 4K 任意 DPI，确保同一字号设置在全屏、窗口与小窗下都清晰易读。
 local function get_size_boost()
-    local equiv_w = math.max(vw, vh * (16.0 / 9.0))
-    if type(equiv_w) ~= "number" or equiv_w <= 0 or equiv_w >= 820.0 then
+    if type(vh) ~= "number" or vh <= 0 then
         return 1.0
     end
-    local ratio = 820.0 / math.max(equiv_w, 280.0)
-    return clamp(ratio ^ 0.65, 1.0, 2.25)
+    local dh = math.max(disp_h, 720.0)
+    local fill_ratio = vh / dh
+    if fill_ratio >= 0.88 then
+        return 1.0
+    end
+    local ratio = 0.88 / math.max(fill_ratio, 0.16)
+    return clamp(ratio ^ 0.58, 1.0, 2.35)
 end
 
 -- 返回 1080p 虚拟参考坐标系下的有效指标（随后按 scale = vh / 1080 映射到实际视频像素）
@@ -113,6 +126,11 @@ mp.observe_property("osd-dimensions", "native", function(_, val)
     update_video_rect(val)
 end)
 
+mp.observe_property("display-height", "number", function(_, val)
+    update_display_height(val)
+end)
+
+update_display_height(mp.get_property_number("display-height"))
 update_video_rect(mp.get_property_native("osd-dimensions"))
 
 local function opacity_to_ass_hex(op)
@@ -230,8 +248,8 @@ local function estimate_width(text, fsize)
 end
 
 local function get_lane_count(eff_fs_v, eff_gap_v, eff_top_v, boost)
-    -- 小窗下适当放宽一点顶部可用比例下限，避免放大字号后只剩 1~2 行太挤
-    local area = boost > 1.25 and math.max(cfg.area_ratio, 0.34) or cfg.area_ratio
+    -- 窗口/小窗下适度放宽顶部可用比例下限，避免补偿放大字号后行数过少太拥挤
+    local area = boost > 1.20 and math.max(cfg.area_ratio, 0.36) or cfg.area_ratio
     local usable_h = math.floor(REF_H * area) - eff_top_v
     local step = eff_fs_v + eff_gap_v
     return math.max(2, math.floor(usable_h / step))

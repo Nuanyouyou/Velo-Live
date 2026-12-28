@@ -350,7 +350,7 @@ function onContextMenu(e: MouseEvent) {
 
 <template>
   <div
-    class="relative w-full h-full flex flex-col justify-between bg-transparent select-none overflow-hidden rounded-[8px] ring-1 ring-inset ring-white/18"
+    class="relative w-full h-full flex flex-col justify-between bg-transparent select-none overflow-hidden ring-1 ring-inset ring-white/15"
     style="color-scheme: only dark; color: #f4f0e8; accent-color: #e59a4b;"
     @contextmenu.prevent="onContextMenu"
   >
@@ -364,31 +364,30 @@ function onContextMenu(e: MouseEvent) {
     <div class="absolute bottom-0 left-0 w-3.5 h-3.5 z-50 cursor-nesw-resize" @mousedown.prevent="startResize('sw', $event)" />
     <div class="absolute bottom-0 right-0 w-3.5 h-3.5 z-50 cursor-nwse-resize" @mousedown.prevent="startResize('se', $event)" />
 
-    <!-- 顶部栏：按住空白可拖动小窗；右侧统一精致蓝色系「锁比例 + 已置顶 + 关闭」 -->
+    <!-- 顶部栏：紧贴小窗视频画面尺寸，按住空白可拖动小窗 -->
     <header
-      class="relative z-20 h-10 shrink-0 bg-gradient-to-b from-black/78 via-black/42 to-transparent px-3 flex items-center justify-between gap-2 cursor-move"
+      class="relative z-20 h-9 shrink-0 bg-gradient-to-b from-black/80 via-black/45 to-transparent px-2.5 flex items-center justify-between gap-1.5 overflow-hidden cursor-move"
       @mousedown.self="startDrag"
     >
       <div class="flex items-center gap-1.5 min-w-0 pointer-events-none">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)] shrink-0" />
-        <span class="text-[11.5px] font-medium text-white truncate drop-shadow">
+        <span class="text-[11px] font-medium text-white truncate drop-shadow">
           {{ streamer || title }}
         </span>
         <span
           v-if="fpsBadge"
-          class="px-1.5 py-0.5 rounded-full bg-black/50 border border-white/[0.08] text-[10px] font-mono-tech text-emerald-300 shrink-0"
+          class="hidden min-[360px]:inline-flex px-1.5 py-[1px] rounded-full bg-black/50 border border-white/[0.08] text-[9.5px] font-mono-tech text-emerald-300 shrink-0"
         >
           {{ fpsBadge }}
         </span>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
-        <!-- 锁纵横比：与蓝色体系协调的通透磨砂态，不再是刺眼荧光绿 -->
+      <div class="flex items-center gap-1 shrink-0">
         <button
           type="button"
           :aria-pressed="lockAspect"
           :title="lockAspect ? '纵横比已锁定（等比缩放无黑边 · 点击切换自由缩放）' : '自由缩放（点击锁定视频纵横比）'"
-          class="velo-press h-6 px-2 rounded-lg text-[11px] font-medium flex items-center gap-1 border transition-all cursor-pointer backdrop-blur-md"
+          class="velo-press h-6 px-1.5 rounded-md text-[10.5px] font-medium flex items-center gap-1 border transition-all cursor-pointer backdrop-blur-md"
           :class="
             lockAspect
               ? 'bg-[#e59a4b]/25 border-[#e59a4b]/55 text-[#f6d3a5] hover:bg-[#e59a4b]/35'
@@ -397,15 +396,14 @@ function onContextMenu(e: MouseEvent) {
           @click.stop="toggleLockAspect"
         >
           <Ratio class="w-3 h-3 shrink-0" />
-          <span class="hidden min-[380px]:inline">{{ lockAspect ? "锁比例" : "自由" }}</span>
+          <span class="hidden min-[420px]:inline">{{ lockAspect ? "锁比例" : "自由" }}</span>
         </button>
 
-        <!-- 置顶 / 默认：恢复清爽鲜明的流帧蓝 -->
         <button
           type="button"
           :aria-pressed="pinned"
           :title="pinned ? '当前：固定在屏幕最前端（点击取消置顶）' : '当前：默认层级（点击固定在最前端）'"
-          class="velo-press h-6 px-2 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-all cursor-pointer backdrop-blur-md"
+          class="velo-press h-6 px-1.5 rounded-md text-[10.5px] font-medium flex items-center gap-1 transition-all cursor-pointer backdrop-blur-md"
           :class="
             pinned
               ? 'bg-[#e59a4b] hover:bg-[#eea85e] text-[#19130c] font-semibold shadow-[0_2px_10px_rgba(229,154,75,0.40)]'
@@ -418,44 +416,43 @@ function onContextMenu(e: MouseEvent) {
           <span class="hidden min-[380px]:inline">{{ pinned ? "已置顶" : "置顶" }}</span>
         </button>
 
-        <!-- 关闭小窗 -->
         <button
           type="button"
           title="关闭小窗（停止播放并返回首页）"
-          class="velo-press w-6 h-6 rounded-lg bg-black/48 hover:bg-red-500 border border-white/[0.12] hover:border-transparent text-zinc-200 hover:text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md"
+          class="velo-press w-6 h-6 rounded-md bg-black/48 hover:bg-red-500 border border-white/[0.12] hover:border-transparent text-zinc-200 hover:text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md"
           @click.stop="closeMiniWindow"
         >
-          <X class="w-3.5 h-3.5" />
+          <X class="w-3 h-3" />
         </button>
       </div>
     </header>
 
-    <!-- 中间区域：居中精致磨砂胶囊「恢复窗口 + 蓝色恢复全屏」 -->
+    <!-- 中间区域：精致紧凑胶囊「恢复窗口 + 恢复全屏」 -->
     <div
-      class="relative z-20 flex-1 min-h-0 flex items-center justify-center px-3 cursor-move"
+      class="relative z-20 flex-1 min-h-0 flex items-center justify-center px-2.5 cursor-move"
       @mousedown.self="startDrag"
       @click.self="closeMenu"
     >
       <div
         v-if="!activeMenu"
-        class="popover-enter flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#161411]/86 backdrop-blur-xl border border-[#f4f0e8]/[0.14] shadow-[0_12px_32px_rgba(0,0,0,0.55)] cursor-default"
+        class="popover-enter flex items-center gap-1 p-1 rounded-xl bg-[#161411]/86 backdrop-blur-xl border border-[#f4f0e8]/[0.14] shadow-[0_10px_28px_rgba(0,0,0,0.52)] cursor-default"
       >
         <button
           type="button"
           title="退出小窗并恢复主窗口"
-          class="velo-press h-8 px-3 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] text-white text-[12px] font-medium flex items-center gap-1.5 transition-all cursor-pointer"
+          class="velo-press h-7 px-2.5 rounded-lg bg-white/[0.1] hover:bg-white/[0.18] text-white text-[11.5px] font-medium flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
           @click.stop="restoreMainWindow"
         >
-          <MonitorUp class="w-3.5 h-3.5" />
+          <MonitorUp class="w-3 h-3 shrink-0" />
           <span>恢复窗口</span>
         </button>
         <button
           type="button"
           title="直接恢复软件全屏播放"
-          class="velo-press h-8 px-3 rounded-xl bg-[#e59a4b] hover:bg-[#eea85e] text-[#19130c] text-[12px] font-semibold flex items-center gap-1.5 shadow-[0_4px_14px_rgba(229,154,75,0.38)] transition-all cursor-pointer"
+          class="velo-press h-7 px-2.5 rounded-lg bg-[#e59a4b] hover:bg-[#eea85e] text-[#19130c] text-[11.5px] font-semibold flex items-center gap-1 shadow-[0_4px_12px_rgba(229,154,75,0.35)] transition-all cursor-pointer whitespace-nowrap"
           @click.stop="enterFullscreenFromMini"
         >
-          <Maximize2 class="w-3.5 h-3.5" />
+          <Maximize2 class="w-3 h-3 shrink-0" />
           <span>恢复全屏</span>
         </button>
       </div>
@@ -656,39 +653,39 @@ function onContextMenu(e: MouseEvent) {
       </div>
     </div>
 
-    <!-- 底部控制栏：蓝色音量条 + 线路 / 画质 / 补帧 / 比例 / 蓝色弹幕按钮 -->
+    <!-- 底部控制栏：自适应小窗宽度，彻底杜绝按钮溢出或贴边裁切 -->
     <footer
-      class="relative z-20 h-10 shrink-0 bg-gradient-to-t from-black/86 via-black/52 to-transparent px-2.5 flex items-center justify-between gap-1.5"
+      class="relative z-20 h-9 shrink-0 bg-gradient-to-t from-black/86 via-black/52 to-transparent px-2 flex items-center justify-between gap-1 overflow-hidden"
     >
-      <div class="flex items-center gap-1 shrink-0">
+      <div class="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
           :title="paused ? '继续 (空格)' : '暂停 (空格)'"
-          class="velo-press w-7 h-7 rounded-lg bg-white/[0.12] hover:bg-white/[0.22] text-white flex items-center justify-center transition-all cursor-pointer"
+          class="velo-press w-6 h-6 rounded-md bg-white/[0.12] hover:bg-white/[0.22] text-white flex items-center justify-center transition-all cursor-pointer"
           @click="togglePause"
         >
-          <Play v-if="paused" class="w-3.5 h-3.5 fill-current ml-0.5" />
-          <Pause v-else class="w-3.5 h-3.5 fill-current" />
+          <Play v-if="paused" class="w-3 h-3 fill-current ml-0.5" />
+          <Pause v-else class="w-3 h-3 fill-current" />
         </button>
 
         <button
           type="button"
           title="刷新重连直播流"
           aria-label="刷新直播流"
-          class="velo-press w-7 h-7 rounded-lg hover:bg-white/[0.14] text-zinc-200 hover:text-white flex items-center justify-center transition-all cursor-pointer"
+          class="velo-press w-6 h-6 rounded-md hover:bg-white/[0.14] text-zinc-200 hover:text-white flex items-center justify-center transition-all cursor-pointer"
           @click="reloadStream"
         >
-          <RotateCw class="w-3.5 h-3.5" :class="reloading ? 'animate-spin' : ''" />
+          <RotateCw class="w-3 h-3" :class="reloading ? 'animate-spin' : ''" />
         </button>
 
         <button
           type="button"
           :title="muted ? '取消静音 (M)' : '静音 (M)'"
-          class="velo-press w-7 h-7 rounded-lg hover:bg-white/[0.14] text-zinc-200 flex items-center justify-center transition-all cursor-pointer"
+          class="velo-press w-6 h-6 rounded-md hover:bg-white/[0.14] text-zinc-200 flex items-center justify-center transition-all cursor-pointer"
           @click="toggleMute"
         >
-          <VolumeX v-if="muted || volume === 0" class="w-3.5 h-3.5 text-zinc-400" />
-          <Volume2 v-else class="w-3.5 h-3.5" />
+          <VolumeX v-if="muted || volume === 0" class="w-3 h-3 text-zinc-400" />
+          <Volume2 v-else class="w-3 h-3" />
         </button>
 
         <input
@@ -696,17 +693,17 @@ function onContextMenu(e: MouseEvent) {
           min="0"
           max="100"
           :value="muted ? 0 : volume"
-          class="hud-slider w-14 h-1 hidden min-[400px]:block"
+          class="hud-slider w-12 h-1 ml-0.5 hidden min-[490px]:block"
           aria-label="小窗音量"
           @input="onVol"
         />
       </div>
 
-      <div class="flex items-center gap-1 min-w-0">
+      <div class="flex items-center gap-1 min-w-0 overflow-hidden">
         <button
           v-if="streamLines.length"
           type="button"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10.5px] flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[420px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
           :class="
             activeMenu === 'line'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -721,7 +718,7 @@ function onContextMenu(e: MouseEvent) {
         <button
           v-if="activeLineQualities.length"
           type="button"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10.5px] flex items-center gap-0.5 transition-all cursor-pointer max-w-[82px] backdrop-blur-sm"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] flex items-center gap-0.5 transition-all cursor-pointer max-w-[72px] backdrop-blur-sm min-w-0"
           :class="
             activeMenu === 'quality'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -735,7 +732,7 @@ function onContextMenu(e: MouseEvent) {
 
         <button
           type="button"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10.5px] hidden min-[440px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[540px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
           :class="
             activeMenu === 'engine'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -750,7 +747,7 @@ function onContextMenu(e: MouseEvent) {
         <button
           type="button"
           title="切换画面比例（自动 / 填充 / 拉伸 / 16:9 / 4:3）"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10.5px] flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[610px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
           :class="
             activeMenu === 'aspect'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -765,7 +762,7 @@ function onContextMenu(e: MouseEvent) {
         <button
           type="button"
           title="调整弹幕开关与样式"
-          class="velo-press h-6 px-2 rounded-md text-[10.5px] font-medium flex items-center gap-1 transition-all cursor-pointer shrink-0"
+          class="velo-press h-6 px-1.5 rounded-md text-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer shrink-0 whitespace-nowrap"
           :class="
             activeMenu === 'danmaku' || dmEnabled
               ? 'bg-[#e59a4b] hover:bg-[#eea85e] text-[#19130c] font-semibold shadow-[0_2px_8px_rgba(229,154,75,0.35)]'
@@ -773,7 +770,7 @@ function onContextMenu(e: MouseEvent) {
           "
           @click="toggleMenu('danmaku')"
         >
-          <MessageSquareText class="w-3 h-3" />
+          <MessageSquareText class="w-3 h-3 shrink-0" />
           <span>弹幕</span>
         </button>
       </div>

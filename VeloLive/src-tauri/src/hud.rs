@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 const BOTTOM_HUD_WIDTH: f64 = 1260.0;
 const BOTTOM_HUD_HEIGHT_COMPACT: f64 = 66.0;
 const BOTTOM_HUD_HEIGHT_EXPANDED: f64 = 554.0;
-const TOP_HUD_HEIGHT: f64 = 46.0;
+const TOP_HUD_HEIGHT: f64 = 62.0;
 const CTX_MENU_WIDTH: f64 = 244.0;
 const CTX_MENU_HEIGHT: f64 = 404.0;
 const STATS_HUD_WIDTH: f64 = 320.0;
@@ -618,7 +618,29 @@ pub fn layout_mini_hud(app: &AppHandle, state: &HudState, show: bool) {
     let Some(main_win) = app.get_webview_window("main") else {
         return;
     };
-    if let (Ok(pos), Ok(size)) = (main_win.outer_position(), main_win.outer_size()) {
+
+    // 优先精准对齐视频视口子窗口的真实物理屏幕矩形（完全剔除 Win11 无边框窗口外部隐形缩放边距），
+    // 彻底避免小窗悬浮操控层比实际视频画面更大一圈。
+    let target_rect = app
+        .try_state::<crate::viewport::ViewportState>()
+        .and_then(|vp| crate::viewport::get_viewport_screen_rect(&vp))
+        .map(|(l, t, r, b)| {
+            (
+                PhysicalPosition::new(l, t),
+                PhysicalSize::new((r - l).max(1) as u32, (b - t).max(1) as u32),
+            )
+        })
+        .or_else(|| {
+            match (main_win.inner_position(), main_win.inner_size()) {
+                (Ok(pos), Ok(size)) if size.width > 40 && size.height > 40 => Some((pos, size)),
+                _ => match (main_win.outer_position(), main_win.outer_size()) {
+                    (Ok(pos), Ok(size)) if size.width > 40 && size.height > 40 => Some((pos, size)),
+                    _ => None,
+                },
+            }
+        });
+
+    if let Some((pos, size)) = target_rect {
         if size.width > 40 && size.height > 40 {
             let _ = mini_hud.set_size(size);
             let _ = mini_hud.set_position(pos);
@@ -1843,8 +1865,8 @@ pub fn start_input_watcher(app: &AppHandle, state: &HudState) {
             }
 
             let t_shown = top_shown.load(Ordering::SeqCst);
-            let trigger_top = area_top + (38.0 * scale) as i32;
-            let keep_top = area_top + (72.0 * scale) as i32;
+            let trigger_top = area_top + (44.0 * scale) as i32;
+            let keep_top = area_top + (82.0 * scale) as i32;
             if !t_shown {
                 if pointer_exposed && pt.y <= trigger_top && !lbtn_down && !rbtn_down {
                     top_left_at = None;

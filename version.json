@@ -3,16 +3,16 @@
   "updated_at": "2026-12-28",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.9",
-    "tag": "v2.3.9",
+    "version": "2.3.10",
+    "tag": "v2.3.10",
     "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.9",
-    "setup_name": "Velo-Live-2.3.9-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.9/Velo-Live-2.3.9-win-x64-setup.exe",
-    "size_bytes": 4522823,
-    "portable_name": "Velo-Live-2.3.9-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.9/Velo-Live-2.3.9-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.9）\n- 修复算力不足卡顿丢帧时帧率虚标 120fps 的问题：实时输出帧率改为扣除每秒渲染/解码丢帧后的真实有效帧率，顶栏与视频画质监控如实反映当前流畅度。\n- 修复户外/手机直播间 FLV 容器头虚标 60fps（实际仅 30fps）导致 2 倍补帧后误显「60→60fps」的问题，现准确校正显示为「30→60fps」。\n- 优化「模式说明」与 RTX VSR 叠加提示文案：移除不适用于所有电脑的具体帧率跑分表述，并对高负载叠加组合（DRBA 120 / RIFE + VSR）增加醒目提示。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.10",
+    "setup_name": "Velo-Live-2.3.10-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.10/Velo-Live-2.3.10-win-x64-setup.exe",
+    "size_bytes": 4523740,
+    "portable_name": "Velo-Live-2.3.10-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.10/Velo-Live-2.3.10-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.10）\n- 重构全屏 / 窗口全屏顶部悬停栏为与底栏对称的通透磨砂浮岛：彻底告别浅色模式顶部发白雾面与画面文字重叠，主播名、房号与实时帧率状态清晰利落。\n- 修复小窗悬停操控层比视频画面大一圈及窄小窗下「弹幕」按钮贴边溢出的问题：精准对齐视频视口真实物理矩形（剔除 Win11 外部隐形边框），底栏控件随小窗宽度平滑自适应零溢出。\n- 升级普通窗口与小窗模式的弹幕清晰度放大算法：基于占屏比跨 DPI 自动补偿字号（全屏保持 1.0x 不变，普通窗口约 +33%、小窗约 +80% 放大），同一字号设置在任意窗口形态下都清晰易读。"
   },
   "android": {
     "version": "1.5.2",

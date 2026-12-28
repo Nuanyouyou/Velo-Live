@@ -1609,6 +1609,15 @@ const capabilityChips = computed(() => {
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
                 <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.10</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 全屏顶栏浮岛重塑、小窗精准贴合与窗口/小窗弹幕清晰度放大</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  重构全屏/窗口全屏顶部悬停栏为与底栏对称的通透磨砂浮岛（彻底告别浅色模式顶部发白雾面与画面文字重叠）；修复小窗悬停操控层比实际视频画面大一圈及窄小窗下「弹幕」按钮贴边溢出的问题（精准贴合视频视口物理像素并支持全宽度自适应）；升级弹幕跨 DPI 占屏比自适应放大算法，同一字号设置在普通窗口与小窗模式下更清晰易读、全屏保持原比例不变。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
+                <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.9</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 真实有效帧率监测、户外 30→60 帧源校正与模式说明精简</span>
                 </div>
