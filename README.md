@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.6-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.6" /></a>
+  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.7-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.7" /></a>
   <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Android-v1.5.2-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.5.2" /></a>
   <img src="https://img.shields.io/badge/PC-Tauri%20v2%20%2B%20Rust%20%2B%20Vue%203-1C1917?style=flat-square" alt="PC Stack" />
   <img src="https://img.shields.io/badge/Mobile-Kotlin%20%2B%20Compose%20%2B%20Media3-1C1917?style=flat-square" alt="Android Stack" />
@@ -120,8 +120,8 @@
 
 | 平台 | 文件名 | 说明 |
 | :--- | :--- | :--- |
-| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.4-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」，内置国内加速自动更新 |
-| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.4-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
+| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.7-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」，内置国内加速自动更新 |
+| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.7-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
 | 📱 **Android 8.0+（正式签名 APK）** | `Velo-Live-1.5.2-android.apk` | 独立正式签名全架构通用安装包，内置国内加速直下覆盖更新 |
 
 ### ⌨️ PC 端常用快捷键

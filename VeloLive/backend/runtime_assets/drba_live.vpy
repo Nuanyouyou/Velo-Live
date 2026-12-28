@@ -4,7 +4,7 @@
 ###   VELO_GPU_ID                 : 显卡索引（默认 0，双显卡笔记本由 Velo 自动传入原生 DXGI 索引）
 ###   VELO_GPU_TIER               : "high" | "mid" | "entry" | "igpu"（按显卡档位自适应 DirectML 混合分辨率）
 ###   VELO_DISPLAY_HZ             : 显示器刷新率（<=75Hz 时 60fps 源自动原画直出省电零卡顿，30fps 仍补帧至 60fps）
-###   LIVEFLOW_TURBO              : "1" = 全分辨率 scale=1.0 光流；"2" = scale=0.5 轻量模式
+###   LIVEFLOW_TURBO              : "1" = 全分辨率 1080p DRBA 清晰补帧；"2" = DRBA 轻量（TRT 720p 混合奇数帧，吞吐 +33%）
 ###   LIVEFLOW_HUD_LOCK           : "1" 开启全局静态 HUD/文字原画锁定 / "0" 关闭
 ###   LIVEFLOW_PRE_CLEAN_CROSSHAIR: "1" 补帧前预擦除中心 96x96 准星消除残影 / "0" 关闭
 ###   LIVEFLOW_ODD_SHARP          : "1" 奇数插值帧锐度补偿 / "0" 关闭
@@ -98,8 +98,7 @@ Recover_Odd_Sharpness = _env_bool("LIVEFLOW_ODD_SHARP", True)
 fps_in = container_fps if (isinstance(container_fps, (int, float)) and container_fps > 0) else 60.0
 
 # 1. 语音连麦厅 / 静态占位低帧低分辨率流跳过 AI 补帧
-# 2. 60Hz/75Hz 显示器观看 50~60fps 直播时自动原画直出（避免把 60fps 补成 120fps 后又被 60Hz 屏幕丢弃一半白白烤卡）；
-#    30fps 直播在 60Hz 屏幕上仍会正常补帧至 60fps。
+# 2. 60Hz/75Hz 显示器观看 50~60fps 直播时自动原画直出；30fps 直播仍正常补帧至 60fps
 if (
     fps_in <= 15.0
     or min(clip.width, clip.height) < 240
@@ -107,8 +106,7 @@ if (
 ):
     clip.set_output()
 else:
-    # 竖屏高清直播（如 1080x1920 / 720x1280）：先转置为横屏（1920x1080）再进入管线，
-    # 既完整保留原生 1080p 竖屏清晰度，又 100% 复用 1920x1080 TensorRT 缓存。
+    # 竖屏高清直播先转置为横屏进入管线，保留原生 1080p 清晰度并 100% 复用 1920x1080 TRT 缓存
     _is_portrait = clip.height > clip.width
     if _is_portrait:
         clip = core.std.Transpose(clip)
@@ -116,8 +114,6 @@ else:
     ret = k7f.FPS_CTRL(clip, fps_in=fps_in, fps_max=65.0, fps_ret=True)
     clip = k7f.FMT_CTRL(clip, h_max=H_Pre, fmt_pix=1 if Lk_Fmt else 0)
 
-    # TensorRT 模式将任意分辨率统一规整到 1920x1080，确保 100% 复用已编译 .engine 缓存秒开不黑屏；
-    # DirectML 模式保留原生全分辨率作为偶数原画帧，仅对奇数 AI 插值帧按显卡档位做混合缩放推理。
     _pad_l = _pad_r = _pad_t = _pad_b = 0
     if Backend == "trt" and (clip.width != 1920 or clip.height != 1080):
         _scale = min(1920.0 / clip.width, 1080.0 / clip.height)
@@ -133,33 +129,27 @@ else:
             _pad_b = 1080 - _th - _pad_t
             clip = core.std.AddBorders(clip, left=_pad_l, right=_pad_r, top=_pad_t, bottom=_pad_b)
 
-    # DirectML 混合高画质自适应目标推理高度：
-    # 实测 RTX 4060 DirectML 全 1080p60->120 仅 109fps，而「全分辨率 1080p 偶数帧 + 缩放 AI 奇数帧」方案：
-    # - 高端独显 (high): 810p 奇数 AI 帧 -> 145~210fps，且所有偶数帧与静态文字/HUD 均为 100% 原生 1080p 无损锐度
-    # - 主流独显 (mid) : 720p 奇数 AI 帧 -> 170+fps
-    # - 入门/核显 (entry/igpu, 如 GTX 1650 / 780M): 540p 奇数 AI 帧 -> 780M 核显实测 161fps 稳帧 120Hz，静态区依然 1080p 原画
-    # - 30fps->60fps 负载减半：high/mid 直接全 1080p 推理，entry/igpu 使用 720p 奇数 AI 帧
-    _dml_ai_h = 1080
-    if Backend == "dml":
+    # 混合全分辨率高画质策略：
+    # - TRT DRBA 120 (turbo=1)：全分辨率 1920x1080 推理 + MaskedMerge（实测 RTX 4060 Laptop ~151fps）
+    # - TRT DRBA 轻量 (turbo=2, 60->120)：100% 原生 1080p 偶数帧 + 1280x720 DRBA 奇数帧（实测 ~191fps，吞吐 +33%，显存/功耗显著更低）
+    # - DirectML：按显卡档位自适应 810p(high)/720p(mid)/540p(entry/igpu) 奇数 AI 帧 + 100% 原画偶数帧
+    _hybrid_w = 0
+    _hybrid_h = 0
+    if Backend == "trt":
+        if Turbo_HighFps == 2 and fps_in > 35 and Fps_Num == 2 and Fps_Den == 1:
+            _hybrid_w, _hybrid_h = 1280, 720
+    elif Backend == "dml":
         if fps_in > 35:
-            if Gpu_Tier == "high":
-                _dml_ai_h = 810
-            elif Gpu_Tier == "mid":
-                _dml_ai_h = 720
-            else:
-                _dml_ai_h = 540
+            _dml_ai_h = 810 if Gpu_Tier == "high" else (720 if Gpu_Tier == "mid" else 540)
         else:
             _dml_ai_h = 1080 if Gpu_Tier in {"high", "mid"} else 720
+        if Fps_Num == 2 and Fps_Den == 1 and clip.height > _dml_ai_h:
+            _hybrid_h = (_dml_ai_h // 2) * 2
+            _hybrid_w = max(320, (int(round(clip.width * (_hybrid_h / clip.height))) // 8) * 8)
 
-    _use_dml_hybrid = (
-        Backend == "dml"
-        and Fps_Num == 2
-        and Fps_Den == 1
-        and clip.height > _dml_ai_h
-    )
+    _use_hybrid = _hybrid_w > 0 and _hybrid_h > 0
 
     if Backend == "dml" and fps_in > 35:
-        # DirectML 60->120 场景关闭额外 CPU 场景检测并优先 turbo=2，避免高刷新下 CPU/GPU 互相等待
         Sc_Mode = 0
         turbo_mode = 2
     else:
@@ -226,7 +216,7 @@ else:
         and clip.height >= 240
     )
 
-    if can_lock or _use_dml_hybrid:
+    if can_lock or _use_hybrid:
         n_frames = clip.num_frames
         prev = clip
         sub_w = clip.format.subsampling_w
@@ -239,59 +229,55 @@ else:
             py = prev.std.ShufflePlanes(0, vs.GRAY)
             ny = nxt.std.ShufflePlanes(0, vs.GRAY)
 
-            # 全局统一、无区域特化的严格静态检测（连续 3 帧亮度差 <= 3 + 3x3 形态学开运算去孤立噪点）
+            # 全局统一、无区域特化的严格静态检测（连续 3 帧亮度差 <= 3 + 3x3 形态学开运算去噪 + 羽化）
             raw_static_y = core.akarin.Expr([py0, py, ny], "x y - abs 3 <= y z - abs 3 <= and 255 0 ?")
-            static_y = raw_static_y.std.Minimum().std.Maximum()
-            static_y_soft = static_y.std.BoxBlur(hradius=1, vradius=1, hpasses=1, vpasses=1)
+            static_y_soft = raw_static_y.std.Minimum().std.Maximum().std.BoxBlur(hradius=1, vradius=1, hpasses=1, vpasses=1)
 
-        if _use_dml_hybrid:
-            _ai_h = (_dml_ai_h // 2) * 2
-            _ai_w = max(320, (int(round(clip.width * (_ai_h / clip.height))) // 8) * 8)
-            drba_in = core.resize.Bilinear(clip, width=_ai_w, height=_ai_h)
+        ai_src = clip
+        if can_lock and Pre_Clean_Crosshair and not _is_portrait and Backend == "trt":
+            cw, ch = 96, 96
+            cx = ((clip.width - cw) // 2 // 2) * 2
+            cy = ((clip.height - ch) // 2 // 2) * 2
+
+            center_src = clip.std.Crop(left=cx, top=cy, right=clip.width - cx - cw, bottom=clip.height - cy - ch)
+            center_static_y = raw_static_y.std.Crop(left=cx, top=cy, right=clip.width - cx - cw, bottom=clip.height - cy - ch)
+            center_ch_mask = center_static_y.std.Maximum().std.Maximum()
+            center_ch_mask_uv = core.resize.Bilinear(center_ch_mask, width=cw >> sub_w, height=ch >> sub_h)
+
+            center_bg = center_src.std.BoxBlur(hradius=6, vradius=6, hpasses=2, vpasses=2)
+            center_clean_y = core.akarin.Expr(
+                [center_src.std.ShufflePlanes(0, vs.GRAY), center_bg.std.ShufflePlanes(0, vs.GRAY), center_ch_mask],
+                "z 128 > x y - abs 12 > and y x ?",
+            )
+            center_clean_u = core.akarin.Expr(
+                [center_src.std.ShufflePlanes(1, vs.GRAY), center_bg.std.ShufflePlanes(1, vs.GRAY), center_ch_mask_uv],
+                "z 64 > y x ?",
+            )
+            center_clean_v = core.akarin.Expr(
+                [center_src.std.ShufflePlanes(2, vs.GRAY), center_bg.std.ShufflePlanes(2, vs.GRAY), center_ch_mask_uv],
+                "z 64 > y x ?",
+            )
+            center_clean = core.std.ShufflePlanes([center_clean_y, center_clean_u, center_clean_v], [0, 0, 0], vs.YUV)
+
+            top_part = clip.std.Crop(bottom=clip.height - cy)
+            bot_part = clip.std.Crop(top=cy + ch)
+            mid_band = clip.std.Crop(top=cy, bottom=clip.height - cy - ch)
+            mid_row = core.std.StackHorizontal([
+                mid_band.std.Crop(right=clip.width - cx),
+                center_clean,
+                mid_band.std.Crop(left=cx + cw),
+            ])
+            ai_src = core.std.StackVertical([top_part, mid_row, bot_part])
+
+        if _use_hybrid:
+            drba_in = core.resize.Bilinear(ai_src, width=_hybrid_w, height=_hybrid_h)
             drba_out = run_drba(drba_in)
             even = drba_out.std.SelectEvery(cycle=2, offsets=0)
             odd_raw = drba_out.std.SelectEvery(cycle=2, offsets=1)
             interp = core.resize.Bilinear(odd_raw, width=clip.width, height=clip.height)
             interp = core.std.CopyFrameProps(interp, odd_raw)
         else:
-            if can_lock and Pre_Clean_Crosshair and not _is_portrait:
-                cw, ch = 96, 96
-                cx = ((clip.width - cw) // 2 // 2) * 2
-                cy = ((clip.height - ch) // 2 // 2) * 2
-
-                center_src = clip.std.Crop(left=cx, top=cy, right=clip.width - cx - cw, bottom=clip.height - cy - ch)
-                center_static_y = raw_static_y.std.Crop(left=cx, top=cy, right=clip.width - cx - cw, bottom=clip.height - cy - ch)
-                center_ch_mask = center_static_y.std.Maximum().std.Maximum()
-                center_ch_mask_uv = core.resize.Bilinear(center_ch_mask, width=cw >> sub_w, height=ch >> sub_h)
-
-                center_bg = center_src.std.BoxBlur(hradius=6, vradius=6, hpasses=2, vpasses=2)
-                center_clean_y = core.akarin.Expr(
-                    [center_src.std.ShufflePlanes(0, vs.GRAY), center_bg.std.ShufflePlanes(0, vs.GRAY), center_ch_mask],
-                    "z 128 > x y - abs 12 > and y x ?",
-                )
-                center_clean_u = core.akarin.Expr(
-                    [center_src.std.ShufflePlanes(1, vs.GRAY), center_bg.std.ShufflePlanes(1, vs.GRAY), center_ch_mask_uv],
-                    "z 64 > y x ?",
-                )
-                center_clean_v = core.akarin.Expr(
-                    [center_src.std.ShufflePlanes(2, vs.GRAY), center_bg.std.ShufflePlanes(2, vs.GRAY), center_ch_mask_uv],
-                    "z 64 > y x ?",
-                )
-                center_clean = core.std.ShufflePlanes([center_clean_y, center_clean_u, center_clean_v], [0, 0, 0], vs.YUV)
-
-                top_part = clip.std.Crop(bottom=clip.height - cy)
-                bot_part = clip.std.Crop(top=cy + ch)
-                mid_band = clip.std.Crop(top=cy, bottom=clip.height - cy - ch)
-                mid_row = core.std.StackHorizontal([
-                    mid_band.std.Crop(right=clip.width - cx),
-                    center_clean,
-                    mid_band.std.Crop(left=cx + cw),
-                ])
-                drba_in = core.std.StackVertical([top_part, mid_row, bot_part])
-            else:
-                drba_in = clip
-
-            drba_out = run_drba(drba_in)
+            drba_out = run_drba(ai_src)
             even = drba_out.std.SelectEvery(cycle=2, offsets=0)
             interp = drba_out.std.SelectEvery(cycle=2, offsets=1)
 
@@ -301,23 +287,20 @@ else:
 
         if can_lock:
             odd_len = interp.num_frames
-            static_uv_soft = core.resize.Bilinear(static_y_soft, width=clip.width >> sub_w, height=clip.height >> sub_h)
-            py_o = _fit_len(py, odd_len)
-            pu_o = _fit_len(prev.std.ShufflePlanes(1, vs.GRAY), odd_len)
-            pv_o = _fit_len(prev.std.ShufflePlanes(2, vs.GRAY), odd_len)
+            prev_o = _fit_len(prev, odd_len)
             sy_o = _fit_len(static_y_soft, odd_len)
-            suv_o = _fit_len(static_uv_soft, odd_len)
 
-            interp_y = interp.std.ShufflePlanes(0, vs.GRAY)
             if Recover_Odd_Sharpness:
-                interp_y = interp_y.std.Convolution(matrix=[0, -1, 0, -1, 28, -1, 0, -1, 0], divisor=24)
+                interp_y = interp.std.ShufflePlanes(0, vs.GRAY).std.Convolution(
+                    matrix=[0, -1, 0, -1, 28, -1, 0, -1, 0], divisor=24
+                )
+                interp_sharp = core.std.ShufflePlanes([interp_y, interp], [0, 1, 2], vs.YUV)
+            else:
+                interp_sharp = interp
 
-            # 静态区直接锁定至清晰原帧 prev（100% 原始分辨率锐度，彻底消除双帧糊影），经由羽化掩码平滑过渡
-            fixed_y = core.akarin.Expr([interp_y, py_o, sy_o], "z 255 / y * 1 z 255 / - x * +")
-            fixed_u = core.akarin.Expr([interp.std.ShufflePlanes(1, vs.GRAY), pu_o, suv_o], "z 255 / y * 1 z 255 / - x * +")
-            fixed_v = core.akarin.Expr([interp.std.ShufflePlanes(2, vs.GRAY), pv_o, suv_o], "z 255 / y * 1 z 255 / - x * +")
+            # 单遍 AVX2 原生 C++ MaskedMerge 同步锁定 Y/U/V 静态区至清晰原帧 prev（100% 原始分辨率锐度，效率提升 6%+）
             fixed_odd = core.std.CopyFrameProps(
-                core.std.ShufflePlanes([fixed_y, fixed_u, fixed_v], [0, 0, 0], vs.YUV),
+                core.std.MaskedMerge(interp_sharp, prev_o, sy_o, first_plane=True),
                 interp,
             )
             if even.fps_num > 0 and even.fps_den > 0:

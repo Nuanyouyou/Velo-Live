@@ -92,7 +92,7 @@ function scheduleGuideClose() {
   if (guideLeaveTimer) window.clearTimeout(guideLeaveTimer);
   guideLeaveTimer = window.setTimeout(() => {
     engineGuideHovered.value = false;
-  }, 180);
+  }, 260);
 }
 
 function toggleGuidePin() {
@@ -387,11 +387,12 @@ async function enterWindowFullscreen() {
     class="relative w-full h-full flex flex-col justify-end p-1.5 bg-transparent select-none text-[var(--text-primary)]"
     @click.self="closeMenu"
   >
-    <!-- 精准锚定在被点击按钮正上方的磨砂弹层（同步浅色 / 深色主题） -->
+    <!-- 精准锚定在被点击按钮正上方的磨砂弹层（补帧选单全量展示无滚动条） -->
     <div
       v-if="activeMenu"
       :key="activeMenu"
-      class="popover-enter absolute bottom-[66px] max-h-[285px] overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl text-xs text-[var(--text-primary)] z-30"
+      class="popover-enter absolute bottom-[66px] rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl text-xs text-[var(--text-primary)] z-30"
+      :class="activeMenu === 'engine' ? 'overflow-visible' : 'max-h-[300px] overflow-y-auto'"
       :style="{
         left: `${popoverLeftPx}px`,
         width: `${popoverWidthPx}px`,
@@ -464,7 +465,7 @@ async function enterWindowFullscreen() {
           :key="opt.id"
           type="button"
           :disabled="!opt.available"
-          class="w-full px-2.5 py-2 rounded-lg flex items-start justify-between text-left transition-colors gap-2"
+          class="w-full px-2.5 py-1.5 rounded-lg flex items-start justify-between text-left transition-colors gap-2"
           :class="
             !opt.available
               ? 'text-[var(--text-muted)] opacity-45 cursor-not-allowed'
@@ -489,7 +490,7 @@ async function enterWindowFullscreen() {
                 {{ opt.backend_label }}
               </span>
             </div>
-            <div class="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
+            <div class="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug truncate">
               {{ opt.summary }}
             </div>
           </div>
@@ -627,10 +628,10 @@ async function enterWindowFullscreen() {
       </div>
     </div>
 
-    <!-- 全屏 / 窗口全屏下隔壁弹出的补帧/超分模式详细说明卡片 -->
+    <!-- 全屏 / 窗口全屏下隔壁弹出的补帧/超分模式详细说明卡片（保留内部滑动） -->
     <div
       v-if="showEngineGuide"
-      class="popover-enter absolute bottom-[66px] max-h-[285px] overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl border border-[var(--border-subtle)] p-3 text-[11.5px] text-[var(--text-primary)] space-y-2 z-30"
+      class="popover-enter absolute bottom-[66px] max-h-[416px] overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl border border-[var(--border-subtle)] p-3 text-[11.5px] text-[var(--text-primary)] space-y-2 z-30"
       :style="{
         left: `${guideLeftPx}px`,
         width: '342px',

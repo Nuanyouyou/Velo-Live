@@ -129,7 +129,7 @@ function calcPopoverDimensions(kind: PopoverKind): { w: number; h: number } {
   }
   if (kind === "engine") {
     const rows = Math.max(1, store.adaptiveEngineOptions.length);
-    return { w: 326, h: Math.min(410, 44 + rows * 52) };
+    return { w: 326, h: Math.max(384, 60 + rows * 56) };
   }
   return { w: 222, h: 44 + ASPECT_OPTIONS.length * 32 };
 }

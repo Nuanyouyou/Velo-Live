@@ -3,16 +3,16 @@
   "updated_at": "2026-12-28",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.6",
-    "tag": "v2.3.6",
+    "version": "2.3.7",
+    "tag": "v2.3.7",
     "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.6",
-    "setup_name": "Velo-Live-2.3.6-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.6/Velo-Live-2.3.6-win-x64-setup.exe",
-    "size_bytes": 4506311,
-    "portable_name": "Velo-Live-2.3.6-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.6/Velo-Live-2.3.6-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.6）\n- 修复 RIFE 120 与 MVT 120 在直播流下未生效（仍为 60fps）的问题：补齐 VFR/CFR 帧率对齐安全守卫并改用官方 k7f.RIFE_NV 管线，全部 4 套补帧模式（DRBA 120 / DRBA 轻量 / RIFE 120 / MVT 120）在 1440p60 实机真流下均稳跑 120fps。\n- 彻底修复 NVIDIA RTX VSR 超分紫屏问题：将 d3d11vpp 输出格式由 format=bgra 修正为 format=nv12，消除 D3D11 0x80070057 纹理映射失败，恢复真实 3414×1920 硬件超分画面。\n- 修复从直播间底栏切换补帧模式时未重置预热计时导致的「算力负载偏高」误报，并同步修正画质监控面板的硬解管线文案。\n- 直播间补帧模式选单新增「? 模式说明」按钮（普通窗口与全屏/窗口全屏同步支持）：鼠标悬停或点击即可在隔壁弹出与偏好设置同款的补帧/超分模式详细介绍与本机推荐卡片。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.7",
+    "setup_name": "Velo-Live-2.3.7-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.7/Velo-Live-2.3.7-win-x64-setup.exe",
+    "size_bytes": 4513169,
+    "portable_name": "Velo-Live-2.3.7-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.7/Velo-Live-2.3.7-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.7）\n- 彻底根治 RIFE 120 直播画面冻屏卡死（吞吐提速 3.5 倍：58 → 200+ fps）：改用 RIFE v4.6 混合全分辨率管线（1080p 原画偶数帧 + 810p/720p 奇数 AI 帧），1440p60 实机真流连续测试稳锁 120fps。\n- 全系四档补帧性能与画质全面升级：DRBA 120 / DRBA 轻量 / RIFE 120 / MVT 120 统一采用原生 AVX2 MaskedMerge 静态原画锁；DRBA 轻量在 TensorRT 下启用 720p 混合奇数帧（吞吐 +33.5%）；MVT 120 升级逐像素 FlowFPS 光流显著消除方块撕裂。\n- 修复补帧选单上下滚动条与悬停「模式说明」弹跳闪烁：补帧模式直接全量展示无滚动条（仅模式说明内部滚动），展开/收起保持恒定高度与单次原子坐标锚定。\n- 在模式说明与偏好设置中补充 NVIDIA RTX VSR 需先在 NVIDIA App（系统 → 视频 → RTX 视频增强 → 超分辨率）开启的清晰指引。"
   },
   "android": {
     "version": "1.5.2",

@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 
 const BOTTOM_HUD_WIDTH: f64 = 1260.0;
 const BOTTOM_HUD_HEIGHT_COMPACT: f64 = 66.0;
-const BOTTOM_HUD_HEIGHT_EXPANDED: f64 = 360.0;
+const BOTTOM_HUD_HEIGHT_EXPANDED: f64 = 510.0;
 const TOP_HUD_HEIGHT: f64 = 46.0;
 const CTX_MENU_WIDTH: f64 = 244.0;
 const CTX_MENU_HEIGHT: f64 = 404.0;
@@ -804,11 +804,49 @@ fn resize_bar_popover_inner(app: &AppHandle, state: &HudState, logical_w: f64, l
     let pad = (8.0 * scale).round() as i32;
     let gap = (6.0 * scale).round() as i32;
 
-    // 尽量保持左侧主选单锚定在原触发按钮正上方，右侧展开详细介绍面板；靠近屏幕右边缘时自动内收不截断
+    // 核心防闪烁铁律：保持原主选单卡片在屏幕上的绝对像素坐标纹丝不动！
+    // - 展开时优先向右延伸（x 保持 base_left 不变，右侧弹出说明卡）；
+    // - 若右侧屏幕空间不足，改为向左延伸（x = base_left + base_pop_w - pop_w），并通知前端翻转排列，使主选单卡片依然停在原坐标；
+    // - 始终使用单次原子 Win32 SetWindowPos（带 SWP_NOOWNERZORDER | SWP_NOACTIVATE），杜绝分步 resize+move 引起的瞬时跳动与鼠标抖动。
     let base_left = (anchor_x - base_pop_w / 2)
         .clamp(mon_left + pad, (mon_right - base_pop_w - pad).max(mon_left + pad));
-    let x = base_left.clamp(mon_left + pad, (mon_right - pop_w - pad).max(mon_left + pad));
+    let (x, guide_side) = if pop_w <= base_pop_w + 4 {
+        (base_left, "right")
+    } else if base_left + pop_w <= mon_right - pad {
+        (base_left, "right")
+    } else {
+        let left_x = (base_left + base_pop_w - pop_w).max(mon_left + pad);
+        (left_x, "left")
+    };
     let y = (anchor_y - pop_h - gap).clamp(mon_top + pad, (mon_bottom - pop_h - pad).max(mon_top + pad));
+
+    let _ = app.emit("velo://bar-popover-guide-side", guide_side);
+
+    #[cfg(windows)]
+    {
+        use core::ffi::c_void;
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
+        };
+        if let Ok(wh) = pop.window_handle() {
+            if let RawWindowHandle::Win32(h) = wh.as_raw() {
+                unsafe {
+                    let _ = SetWindowPos(
+                        HWND(h.hwnd.get() as *mut c_void),
+                        None,
+                        x,
+                        y,
+                        pop_w,
+                        pop_h,
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+                    );
+                }
+                return;
+            }
+        }
+    }
 
     let _ = pop.set_size(PhysicalSize::new(pop_w as u32, pop_h as u32));
     let _ = pop.set_position(PhysicalPosition::new(x, y));

@@ -1204,7 +1204,7 @@ const capabilityChips = computed(() => {
                 <span>· <strong>RTX / 高端独显</strong>：选「DRBA 清晰补帧」，120 帧最丝滑</span>
                 <span>· <strong>AMD / Intel / 边玩游戏边看</strong>：选「DRBA 轻量补帧」更省显卡</span>
                 <span>· <strong>核显 / 轻薄本</strong>：选「MVTools 流畅补帧」或「原画直出」</span>
-                <span>· <strong>只想要更清晰的画质、不补帧</strong>：RTX 显卡选「RTX VSR 超分」</span>
+                <span>· <strong>只想要更清晰的画质、不补帧</strong>：RTX 显卡选「RTX VSR 超分」（需在 NVIDIA App 开启超分辨率）</span>
               </div>
             </div>
 
