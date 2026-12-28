@@ -377,11 +377,11 @@ export const useAppStore = defineStore("app", () => {
     const canUse = (id: EngineType) => (avail.size ? avail.get(id) !== false : true);
     if (cur === "drba" || cur === "rife") {
       if (canUse("drba_lite")) return { id: "drba_lite", label: "DRBA 轻量" };
-      if (canUse("mvt")) return { id: "mvt", label: "MVT 高精光流" };
+      if (canUse("mvt")) return { id: "mvt", label: "MVT 2×" };
       return { id: "none", label: "原画直出" };
     }
     if (cur === "drba_lite" || cur === "svp") {
-      if (canUse("mvt")) return { id: "mvt", label: "MVT 高精光流" };
+      if (canUse("mvt")) return { id: "mvt", label: "MVT 2×" };
       return { id: "none", label: "原画直出" };
     }
     if (cur === "mvt") {
@@ -449,7 +449,7 @@ export const useAppStore = defineStore("app", () => {
       const curShort = ENGINE_OPTIONS.find((o) => o.id === eng)?.short || eng;
       if (t.vsr_stacked) {
         showToast(
-          `当前「${curShort} + RTX VSR」显卡负载偏高（实时 ${Math.round(t.out_fps)}fps），建议关闭叠加超分或改用 MVT 120 / DRBA 轻量`,
+          `当前「${curShort} + RTX VSR」显卡负载偏高（实时 ${Math.round(t.out_fps)}fps），建议关闭叠加超分或改用 MVT 2× / DRBA 轻量`,
           7800,
           {
             label: "关闭叠加 VSR",

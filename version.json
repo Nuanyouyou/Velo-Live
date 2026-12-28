@@ -3,16 +3,16 @@
   "updated_at": "2026-12-28",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.10",
-    "tag": "v2.3.10",
+    "version": "2.3.11",
+    "tag": "v2.3.11",
     "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.10",
-    "setup_name": "Velo-Live-2.3.10-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.10/Velo-Live-2.3.10-win-x64-setup.exe",
-    "size_bytes": 4523740,
-    "portable_name": "Velo-Live-2.3.10-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.10/Velo-Live-2.3.10-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.10）\n- 重构全屏 / 窗口全屏顶部悬停栏为与底栏对称的通透磨砂浮岛：彻底告别浅色模式顶部发白雾面与画面文字重叠，主播名、房号与实时帧率状态清晰利落。\n- 修复小窗悬停操控层比视频画面大一圈及窄小窗下「弹幕」按钮贴边溢出的问题：精准对齐视频视口真实物理矩形（剔除 Win11 外部隐形边框），底栏控件随小窗宽度平滑自适应零溢出。\n- 升级普通窗口与小窗模式的弹幕清晰度放大算法：基于占屏比跨 DPI 自动补偿字号（全屏保持 1.0x 不变，普通窗口约 +33%、小窗约 +80% 放大），同一字号设置在任意窗口形态下都清晰易读。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.11",
+    "setup_name": "Velo-Live-2.3.11-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.11/Velo-Live-2.3.11-win-x64-setup.exe",
+    "size_bytes": 4522030,
+    "portable_name": "Velo-Live-2.3.11-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.11/Velo-Live-2.3.11-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.11）\n- 补帧与超分模式全面升级「直白倍帧」命名：DRBA 2×（DRBA 清晰倍帧）、DRBA 轻量（DRBA 轻量倍帧）、RIFE 2×（RIFE 柔和倍帧）、MVT 2×（MVTools 通用光流）、RTX VSR（NVIDIA RTX 超分）、原画直出，贴合 60→120 与 30→60 双倍帧率机制。\n- 小窗模式（Mini HUD）引擎选单新增 RTX 显卡专属「叠加 RTX VSR 超分」开关并同步显示「+ VSR」徽标，优化默认小窗宽度下控件自适应显示。\n- 窗口与全屏模式下的「官方线路」与「画面比例」弹出选单去除上下滚动条，全部选项一览展开无需滑动。"
   },
   "android": {
     "version": "1.5.2",

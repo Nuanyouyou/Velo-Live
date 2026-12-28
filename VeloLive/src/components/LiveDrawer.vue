@@ -533,7 +533,7 @@ function selectAspect(mode: AspectMode) {
               />
             </div>
             <p class="text-[10.5px] text-[var(--text-muted)] leading-snug">
-              适合 720p/低码率源；推荐搭配 MVT 120 或 DRBA 轻量（需在 NVIDIA App 开启超分辨率）。
+              适合 720p/低码率源；推荐搭配 MVT 2× 或 DRBA 轻量（需在 NVIDIA App 开启超分辨率）。
             </p>
           </div>
         </div>

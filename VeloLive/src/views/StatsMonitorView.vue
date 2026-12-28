@@ -54,7 +54,7 @@ const decodePipelineText = computed(() => {
   if (be === "dml") return `${decLabel} + DirectML GPU 光流${vsrSuffix}`;
   if (be === "vulkan") return `${decLabel} + Vulkan GPU 光流${vsrSuffix}`;
   if (be === "svp") return `${decLabel} + SVPflow OpenCL 光流${vsrSuffix}`;
-  if (be === "mvt") return `${decLabel} + MVTools 高精光流${vsrSuffix}`;
+  if (be === "mvt") return `${decLabel} + MVTools 通用光流${vsrSuffix}`;
   if (be === "vsr" || tel.value.engine === "vsr") {
     return "D3D11 硬解 + NVIDIA RTX VSR";
   }

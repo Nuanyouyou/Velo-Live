@@ -129,7 +129,7 @@ const vsrStackHint = computed(() => {
   if (selectedEngine.value === "mvt") return "CPU 补帧 + GPU 超分零冲突，最稳组合";
   if (selectedEngine.value === "drba_lite") return "均衡流畅 · 推荐搭配驱动「质量：低/中」";
   if (selectedEngine.value === "drba" || selectedEngine.value === "rife") {
-    return "高负载易卡顿 · 建议改用 MVT 120 / DRBA 轻量";
+    return "高负载易卡顿 · 建议改用 MVT 2× / DRBA 轻量";
   }
   return "补帧后叠加 RTX AI 超分（需 NVIDIA App 开启超分辨率）";
 });
@@ -137,7 +137,7 @@ const isHeavyVsrCombo = computed(
   () => vsrStack.value && (selectedEngine.value === "drba" || selectedEngine.value === "rife")
 );
 const activeEngineShort = computed(() => {
-  const base = ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA 120";
+  const base = ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA 2×";
   if (isInterpSelected.value && vsrStack.value && supportsRtxVsr.value) {
     return `${base} + VSR`;
   }
@@ -425,12 +425,18 @@ async function enterWindowFullscreen() {
     class="relative w-full h-full flex flex-col justify-end p-1.5 bg-transparent select-none text-[var(--text-primary)]"
     @click.self="closeMenu"
   >
-    <!-- 精准锚定在被点击按钮正上方的磨砂弹层（补帧选单全量展示无滚动条） -->
+    <!-- 精准锚定在被点击按钮正上方的磨砂弹层（补帧/线路/画面比例全量展示无滚动条） -->
     <div
       v-if="activeMenu"
       :key="activeMenu"
       class="popover-enter absolute bottom-[66px] rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl text-xs text-[var(--text-primary)] z-30"
-      :class="activeMenu === 'engine' ? 'overflow-visible' : 'max-h-[300px] overflow-y-auto'"
+      :class="
+        activeMenu === 'engine' ||
+        activeMenu === 'aspect' ||
+        (activeMenu === 'line' && streamLines.length <= 12)
+          ? 'overflow-visible'
+          : 'max-h-[462px] overflow-y-auto'
+      "
       :style="{
         left: `${popoverLeftPx}px`,
         width: `${popoverWidthPx}px`,
@@ -799,10 +805,10 @@ async function enterWindowFullscreen() {
             </span>
           </div>
           <div class="text-[10.5px] font-medium text-[var(--accent)] mt-0.5">
-            720p / 低码率糊流同时享受 120 帧与高清超分
+            720p / 低码率糊流同时享受倍帧与高清超分
           </div>
           <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
-            在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。推荐搭配「MVT 120 + VSR」（CPU/GPU 零争抢最稳）或「DRBA 轻量 + VSR」（均衡流畅）；「DRBA 120 / RIFE + VSR」会同时争抢 GPU 张量核心，中端显卡易卡顿掉帧，仅适合高阶桌面独显。原画高码率流提升有限，日常建议关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
+            在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。推荐搭配「MVT 2× + VSR」（CPU/GPU 零争抢最稳）或「DRBA 轻量 + VSR」（均衡流畅）；「DRBA 2× / RIFE 2× + VSR」会同时争抢 GPU 张量核心，中端显卡易卡顿掉帧，仅适合高阶桌面独显。原画高码率流提升有限，日常建议关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
           </p>
         </div>
       </div>

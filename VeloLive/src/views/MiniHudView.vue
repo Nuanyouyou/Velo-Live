@@ -56,6 +56,7 @@ const currentPlatform = ref<PlatformType>("huya");
 const reloading = ref(false);
 const selectedQuality = ref("best");
 const selectedEngine = ref<EngineType>("drba");
+const vsrStack = ref(false);
 const selectedAspect = ref<AspectMode>("auto");
 const engineAvail = ref<EngineAvailability[]>([]);
 const activeMenu = ref<MiniMenu>(null);
@@ -72,8 +73,30 @@ const activeQualityShort = computed(() => {
   if (!found) return "画质";
   return found.label.replace(/（自动最优.*?）/, "").trim() || found.label;
 });
+const supportsRtxVsr = computed(() =>
+  Boolean(engineAvail.value.find((a) => a.id === "vsr")?.available || vsrStack.value)
+);
+const isInterpSelected = computed(() =>
+  ["drba", "drba_lite", "rife", "mvt", "svp"].includes(selectedEngine.value)
+);
+const isHeavyVsrCombo = computed(
+  () => vsrStack.value && (selectedEngine.value === "drba" || selectedEngine.value === "rife")
+);
+const vsrStackHint = computed(() => {
+  if (!isInterpSelected.value) return "仅补帧模式生效";
+  if (selectedEngine.value === "mvt") return "CPU 补帧 + GPU 超分，最稳组合";
+  if (selectedEngine.value === "drba_lite") return "均衡流畅 · 推荐驱动「质量：低/中」";
+  if (selectedEngine.value === "drba" || selectedEngine.value === "rife") {
+    return "高负载易卡顿 · 建议改用 MVT 2× / DRBA 轻量";
+  }
+  return "补帧后叠加 RTX AI 超分";
+});
 const activeEngineShort = computed(() => {
-  return ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA";
+  const base = ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA 2×";
+  if (isInterpSelected.value && vsrStack.value && supportsRtxVsr.value) {
+    return `${base} + VSR`;
+  }
+  return base;
 });
 const visibleEngines = computed(() => {
   const byId = new Map(engineAvail.value.map((a) => [a.id, a]));
@@ -117,6 +140,7 @@ async function syncAll() {
     dmBold.value = fullCfg.danmaku.bold;
     dmOutline.value = fullCfg.danmaku.outline;
     selectedEngine.value = fullCfg.engine.engine;
+    vsrStack.value = Boolean(fullCfg.engine.vsr_stack);
 
     const st = await api.getPlayerStatus();
     if (st.platform) currentPlatform.value = st.platform;
@@ -124,7 +148,10 @@ async function syncAll() {
     if (st.streamer) streamer.value = st.streamer;
     if (st.stream_lines?.length) streamLines.value = st.stream_lines;
     if (st.selected_quality) selectedQuality.value = st.selected_quality;
-    if (st.engine?.engine) selectedEngine.value = st.engine.engine;
+    if (st.engine?.engine) {
+      selectedEngine.value = st.engine.engine;
+      vsrStack.value = Boolean(st.engine.vsr_stack);
+    }
     if (!engineAvail.value.length) {
       api.getDoctor().then((d) => {
         engineAvail.value = d.available_engines || [];
@@ -307,6 +334,7 @@ async function chooseLine(line: StreamLineGroup) {
   selectedQuality.value = nextCode;
   const res = await api.reloadEngine({ engine: fullCfg.engine, quality: nextCode });
   if (res.stream_lines?.length) streamLines.value = res.stream_lines;
+  await tauriBridge.dispatchPlayerAction("sync_player");
 }
 
 async function chooseQuality(opt: QualityOption) {
@@ -333,6 +361,18 @@ async function chooseEngine(eng: EngineType) {
   selectedEngine.value = eng;
   fullCfg.engine.engine = eng;
   await api.reloadEngine({ engine: fullCfg.engine, quality: selectedQuality.value });
+  await tauriBridge.dispatchPlayerAction("sync_player");
+}
+
+async function toggleVsrStack() {
+  if (!isInterpSelected.value) return;
+  closeMenu();
+  if (!fullCfg) fullCfg = await api.getConfig();
+  const next = !vsrStack.value;
+  vsrStack.value = next;
+  fullCfg.engine.vsr_stack = next;
+  await api.reloadEngine({ engine: fullCfg.engine, quality: selectedQuality.value });
+  await tauriBridge.dispatchPlayerAction("sync_player");
 }
 
 async function chooseAspect(mode: AspectMode) {
@@ -504,13 +544,13 @@ function onContextMenu(e: MouseEvent) {
         </template>
 
         <template v-else-if="activeMenu === 'engine'">
-          <div class="px-2 py-1 text-[10.5px] text-zinc-400">补帧 / 超分引擎</div>
+          <div class="px-2 py-0.5 text-[10px] text-zinc-400">补帧 / 超分模式</div>
           <button
             v-for="opt in visibleEngines"
             :key="opt.id"
             type="button"
             :disabled="!opt.available"
-            class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors"
+            class="w-full px-2.5 py-1 rounded-lg flex items-center justify-between text-left transition-colors"
             :class="
               !opt.available
                 ? 'text-zinc-500 opacity-45 cursor-not-allowed'
@@ -523,6 +563,48 @@ function onContextMenu(e: MouseEvent) {
             <span>{{ opt.name }}</span>
             <Check v-if="selectedEngine === opt.id" class="w-3.5 h-3.5 text-[#e59a4b]" />
           </button>
+
+          <!-- RTX 专属：小窗补帧叠加 RTX VSR 超分开关 -->
+          <div
+            v-if="supportsRtxVsr"
+            class="mt-1 pt-1.5 px-2 pb-0.5 border-t border-white/[0.08] flex items-center justify-between gap-2"
+            :class="!isInterpSelected ? 'opacity-50' : ''"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-medium text-[11px] text-[#f4f0e8] truncate">
+                  叠加 RTX VSR 超分
+                </span>
+                <span
+                  v-if="vsrStack && isInterpSelected"
+                  class="text-[9px] font-medium px-1.5 py-[0.5px] rounded-full bg-emerald-500/20 text-emerald-300 shrink-0"
+                >
+                  已叠加
+                </span>
+                <span
+                  v-else
+                  class="text-[9px] font-medium px-1.5 py-[0.5px] rounded-full bg-white/[0.08] text-zinc-400 shrink-0"
+                >
+                  可选
+                </span>
+              </div>
+              <div
+                class="text-[9.5px] mt-0.5 leading-snug truncate"
+                :class="isHeavyVsrCombo ? 'text-amber-300 font-medium' : 'text-zinc-400'"
+              >
+                {{ vsrStackHint }}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :disabled="!isInterpSelected"
+              :aria-checked="vsrStack && isInterpSelected"
+              aria-label="叠加 RTX VSR 超分"
+              class="velo-switch velo-switch-hud shrink-0"
+              @click.stop="toggleVsrStack"
+            />
+          </div>
         </template>
 
         <template v-else-if="activeMenu === 'aspect'">
@@ -693,7 +775,7 @@ function onContextMenu(e: MouseEvent) {
           min="0"
           max="100"
           :value="muted ? 0 : volume"
-          class="hud-slider w-12 h-1 ml-0.5 hidden min-[490px]:block"
+          class="hud-slider w-12 h-1 ml-0.5 hidden min-[590px]:block"
           aria-label="小窗音量"
           @input="onVol"
         />
@@ -703,7 +785,7 @@ function onContextMenu(e: MouseEvent) {
         <button
           v-if="streamLines.length"
           type="button"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[420px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[440px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
           :class="
             activeMenu === 'line'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -718,7 +800,7 @@ function onContextMenu(e: MouseEvent) {
         <button
           v-if="activeLineQualities.length"
           type="button"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10px] flex items-center gap-0.5 transition-all cursor-pointer max-w-[72px] backdrop-blur-sm min-w-0"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] flex items-center gap-0.5 transition-all cursor-pointer max-w-[74px] backdrop-blur-sm min-w-0"
           :class="
             activeMenu === 'quality'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -732,7 +814,7 @@ function onContextMenu(e: MouseEvent) {
 
         <button
           type="button"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[540px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[370px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
           :class="
             activeMenu === 'engine'
               ? 'bg-white/[0.2] border-white/30 text-white'
@@ -747,7 +829,7 @@ function onContextMenu(e: MouseEvent) {
         <button
           type="button"
           title="切换画面比例（自动 / 填充 / 拉伸 / 16:9 / 4:3）"
-          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[610px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
+          class="velo-press h-6 px-1.5 rounded-md border text-[10px] hidden min-[500px]:flex items-center gap-0.5 transition-all cursor-pointer shrink-0 backdrop-blur-sm whitespace-nowrap"
           :class="
             activeMenu === 'aspect'
               ? 'bg-white/[0.2] border-white/30 text-white'

@@ -58,30 +58,30 @@ pub fn run_environment_doctor(mpv_path_str: &str, preferred_backend: &str) -> Do
         detail.push_str(&format!(" · 屏幕 {display_hz}Hz"));
         let mut hint = match g.vendor.as_str() {
             "nvidia" if g.supports_rtx_vsr && g.tier == "high" => {
-                "支持 NVIDIA TensorRT FP16 满血 1080p 120fps 补帧与 RTX VSR 超分。".to_string()
+                "支持 NVIDIA TensorRT FP16 全分辨率 DRBA 清晰倍帧与 NVIDIA RTX 超分。".to_string()
             }
             "nvidia" if g.supports_rtx_vsr => {
-                "支持 NVIDIA TensorRT 加速（推荐使用 DRBA 轻量模式保证 120fps 稳帧不掉帧）与 RTX VSR 超分。".to_string()
+                "支持 NVIDIA TensorRT 加速（推荐使用 DRBA 轻量倍帧保证稳帧不掉帧）与 NVIDIA RTX 超分。".to_string()
             }
             "nvidia" if g.tier == "entry" => {
-                "该显卡不含 Tensor Core，默认推荐 MVTools 原画 1080p 高精光流补帧（不卡顿且零画质损失）；亦支持 DirectML 混合高画质 DRBA 轻量模式。".to_string()
+                "该显卡不含 Tensor Core，默认推荐 MVTools 通用光流（不卡顿且零画质损失）；亦支持 DirectML 混合高画质 DRBA 轻量倍帧。".to_string()
             }
             "nvidia" => {
-                "支持 DirectML 混合全分辨率 DRBA 轻量补帧与 MVTools 原画光流补帧。".to_string()
+                "支持 DirectML 混合全分辨率 DRBA 轻量倍帧与 MVTools 通用光流。".to_string()
             }
             "amd" if g.tier == "entry" || g.tier == "igpu" => {
-                "默认推荐 MVTools 原画 1080p 高精光流补帧（极低占用不掉帧）；亦支持 DirectML 混合高画质 DRBA 轻量补帧。".to_string()
+                "默认推荐 MVTools 通用光流（极低占用不掉帧）；亦支持 DirectML 混合高画质 DRBA 轻量倍帧。".to_string()
             }
             "amd" => {
-                "已为 AMD 独显启用 DirectML 混合全分辨率 DRBA 轻量补帧（偶数帧 100% 原画，兼顾锐度与 120fps 稳帧）。".to_string()
+                "已为 AMD 独显启用 DirectML 混合全分辨率 DRBA 轻量倍帧（偶数帧 100% 原画，兼顾锐度与稳帧）。".to_string()
             }
             "intel" if g.is_discrete && g.tier != "entry" => {
-                "已为 Intel Arc 独显启用 DirectML 混合全分辨率 DRBA 轻量补帧。".to_string()
+                "已为 Intel Arc 独显启用 DirectML 混合全分辨率 DRBA 轻量倍帧。".to_string()
             }
             "intel" => {
-                "检测到集成核显或入门卡，默认推荐 MVTools 原画 1080p 高精光流补帧；亦支持 DirectML 混合高画质 DRBA 轻量模式。".to_string()
+                "检测到集成核显或入门卡，默认推荐 MVTools 通用光流；亦支持 DirectML 混合高画质 DRBA 轻量倍帧。".to_string()
             }
-            _ => "支持通用原画播放与 MVTools 流畅补帧。".to_string(),
+            _ => "支持通用原画播放与 MVTools 通用光流。".to_string(),
         };
         if display_hz <= 75 {
             hint.push_str(&format!(

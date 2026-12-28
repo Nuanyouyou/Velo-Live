@@ -60,7 +60,7 @@ const isInterpActive = computed(() =>
 
 const activeEngineShort = computed(() => {
   const base =
-    ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 120";
+    ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 2×";
   if (isInterpActive.value && store.config.engine.vsr_stack && store.supportsRtxVsr) {
     return `${base} + VSR`;
   }
@@ -128,20 +128,22 @@ function calcPopoverDimensions(kind: PopoverKind): { w: number; h: number } {
   if (kind === "volume") return { w: 56, h: 170 };
   if (kind === "line") {
     const rows = Math.max(1, streamLines.value.length);
-    return { w: 176, h: Math.min(280, 44 + rows * 32) };
+    // 全量展示全部官方线路，去掉上下滚动条
+    return { w: 184, h: Math.min(640, 56 + rows * 34) };
   }
   if (kind === "quality") {
     const rows = Math.max(1, activeLineQualities.value.length);
     const maxChars = activeLineQualities.value.reduce((acc, q) => Math.max(acc, q.label.length), 14);
     const dynW = Math.max(284, Math.min(348, maxChars * 12 + 72));
-    return { w: dynW, h: Math.min(316, 44 + rows * 32) };
+    return { w: dynW, h: Math.min(480, 56 + rows * 34) };
   }
   if (kind === "engine") {
     const rows = Math.max(1, store.adaptiveEngineOptions.length);
     const vsrRowExtra = store.supportsRtxVsr || store.config.engine.vsr_stack ? 64 : 0;
     return { w: 326, h: Math.max(384, 60 + rows * 56 + vsrRowExtra) };
   }
-  return { w: 222, h: 44 + ASPECT_OPTIONS.length * 32 };
+  // aspect（画面比例与填充）：全量展示 5 项，去掉上下滚动条
+  return { w: 228, h: 56 + ASPECT_OPTIONS.length * 34 };
 }
 
 async function toggleMenuPopover(kind: Exclude<PopoverKind, "volume">, e: MouseEvent) {

@@ -1201,12 +1201,12 @@ const capabilityChips = computed(() => {
             <div class="p-3 rounded-xl bg-[var(--bg-surface-alt)]/75 border border-[var(--border-subtle)] text-[11.5px] text-[var(--text-secondary)] leading-relaxed space-y-1">
               <div class="font-medium text-[var(--text-primary)]">不知道怎么选？3 秒速选指南：</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px]">
-                <span>· <strong>RTX / 高端独显</strong>：选「DRBA 清晰补帧」，120 帧最丝滑</span>
-                <span>· <strong>AMD / Intel / 边玩游戏边看</strong>：选「DRBA 轻量补帧」更省显卡</span>
-                <span>· <strong>核显 / 轻薄本</strong>：选「MVTools 流畅补帧」或「原画直出」</span>
-                <span>· <strong>只想要更清晰的画质、不补帧</strong>：RTX 显卡选「RTX VSR 超分」（需在 NVIDIA App 开启超分辨率）</span>
+                <span>· <strong>RTX / 高端独显</strong>：选「DRBA 清晰倍帧」，画质最顺滑清晰</span>
+                <span>· <strong>AMD / Intel / 边玩游戏边看</strong>：选「DRBA 轻量倍帧」更省显卡</span>
+                <span>· <strong>核显 / 轻薄本</strong>：选「MVTools 通用光流」或「原画直出」</span>
+                <span>· <strong>只想要更清晰的画质、不倍帧</strong>：RTX 显卡选「NVIDIA RTX 超分」（需在 NVIDIA App 开启超分辨率）</span>
                 <span v-if="store.supportsRtxVsr" class="sm:col-span-2">
-                  · <strong>720p / 低码率糊流同时要 120 帧 + 高清</strong>：选「MVT 120」或「DRBA 轻量」并开启下方「叠加 RTX VSR 超分」
+                  · <strong>720p / 低码率糊流同时要倍帧 + 高清</strong>：选「MVT 2×」或「DRBA 轻量」并开启下方「叠加 RTX VSR 超分」
                 </span>
               </div>
             </div>
@@ -1293,7 +1293,7 @@ const capabilityChips = computed(() => {
                   </span>
                 </div>
                 <div class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
-                  仅在补帧模式下生效（自动停用 RCAS 避免双重锐化白边）。720p / 低码率源提升明显，推荐搭配「MVT 120」（零算力争抢最稳）或「DRBA 轻量」；原画 1440p 流提升有限且功耗偏高，日常建议关闭。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
+                  仅在补帧模式下生效（自动停用 RCAS 避免双重锐化白边）。720p / 低码率源提升明显，推荐搭配「MVT 2×」（零算力争抢最稳）或「DRBA 轻量」；原画 1440p 流提升有限且功耗偏高，日常建议关闭。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
                 </div>
               </div>
               <button
@@ -1608,6 +1608,15 @@ const capabilityChips = computed(() => {
             <div class="text-[13px] font-medium text-[var(--text-primary)]">版本迭代记录</div>
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.11</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 补帧模式统一「直白倍帧」命名、小窗支持叠加 RTX 超分与选单全量展开</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  补帧与超分模式全端统一升级为更准确的「直白倍帧」命名体系（DRBA 2× / DRBA 轻量 / RIFE 2× / MVT 2× / RTX VSR / 原画直出），贴合 60→120 与 30→60 双倍帧率机制；小窗模式（Mini HUD）引擎选单新增 RTX 显卡专属「叠加 RTX VSR 超分」开关并同步底部「+ VSR」徽标，优化默认小窗宽度下按钮自适应显示；窗口与全屏模式下的「官方线路」与「画面比例」弹出选单去除上下滚动条，全部选项一览展开。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
                 <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.10</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 全屏顶栏浮岛重塑、小窗精准贴合与窗口/小窗弹幕清晰度放大</span>

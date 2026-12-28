@@ -21,7 +21,7 @@ const liveFavCount = computed(
 );
 
 const activeEngineShort = computed(() => {
-  return ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 120";
+  return ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 2×";
 });
 
 const nowPlayingSub = computed(() => {

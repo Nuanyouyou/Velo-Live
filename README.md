@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.10-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.10" /></a>
+  <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Windows-v2.3.11-C4622D?style=flat-square&logo=windows11&logoColor=white" alt="Windows v2.3.11" /></a>
   <a href="https://github.com/Nuanyouyou/Velo-Live/releases"><img src="https://img.shields.io/badge/Android-v1.5.2-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.5.2" /></a>
   <img src="https://img.shields.io/badge/PC-Tauri%20v2%20%2B%20Rust%20%2B%20Vue%203-1C1917?style=flat-square" alt="PC Stack" />
   <img src="https://img.shields.io/badge/Mobile-Kotlin%20%2B%20Compose%20%2B%20Media3-1C1917?style=flat-square" alt="Android Stack" />
@@ -23,7 +23,7 @@
 
 - 🚀 **60fps → 120fps 肉眼可见的丝滑提升**：内置 **DRBA（清晰 / 轻量）**、**RIFE v4.6**、**MVTools**、**RTX VSR 超分** 与 **电竞 RCAS 锐化**，在 CS2、英雄联盟、无畏契约、三角洲行动、3A 主机游戏等高速运动画面中大幅消除拖影与卡顿感，配合 **120Hz 亚像素 ASS 弹幕** 同步丝滑滚动。
 - 🖥️ **NVIDIA / AMD / Intel 全显卡自适应分级**：软件启动时通过 Windows DXGI 原生探测显卡型号、真实物理索引与主屏刷新率，高配高画质、低配同样稳帧不卡顿：
-  - 🟢 **NVIDIA RTX 显卡（含 Tensor Core）**：高阶 RTX 自动匹配 `TensorRT FP16` 全分辨率满血 1080p 120fps 补帧，支持独立 `RTX VSR` 超分与可选 **「补帧叠加 RTX VSR 超分」** 进阶开关（720p/低码率源推荐搭配 `MVT 120` 或 `DRBA 轻量`），中端 RTX 推荐 `TensorRT DRBA 轻量`；
+  - 🟢 **NVIDIA RTX 显卡（含 Tensor Core）**：高阶 RTX 自动匹配 `TensorRT FP16` 全分辨率 `DRBA 2×` 倍帧，支持独立 `RTX VSR` 超分与可选 **「补帧叠加 RTX VSR 超分」** 进阶开关（720p/低码率源推荐搭配 `MVT 2×` 或 `DRBA 轻量`），中端 RTX 推荐 `TensorRT DRBA 轻量`；
   - 🟠 **AMD Radeon / Intel Arc / 中端 GTX 独显**：自动路由至免编译 `DirectML GPU` 混合全分辨率管线（偶数帧与静态文字/HUD 100% 保留原生 1080p 锐度，奇数 AI 帧自适应缩放稳帧）；
   - 🔵 **GTX 1650 等入门独显 / 核显 / 轻薄本**：默认启用升级版 `MVTools MVT_MQ` 半像素高精光流（100% 原生 1080p、零显卡算力瓶颈），亦可体验低负载混合高画质 `DRBA 轻量`，或直接选择 **「纯净聚合直播版（不安装补帧，约 47 MB）」** 极速安装、原画直出；
   - 🛡️ **智能防卡顿护栏**：60Hz/75Hz 显示器观看 60fps 直播自动原画直出省电零掉帧（30fps 源仍补帧至 60fps），并内置运行期实时掉帧守护，算力不足时顶部一键平顺降档。
@@ -44,7 +44,7 @@
 
 - 🧭 **可折叠暖调左侧导航栏**：一键切换「直播广场」「我的关注」「正在播放」，支持虎牙、斗鱼、B站快捷直达；底部集成「偏好设置」与浅/深外观滑块切换。
 - 🔎 **顶部跨平台胶囊搜索**：支持输入主播名称、房间号或直接粘贴三平台直播间链接秒进，一眼查看开播状态并直达直播间。
-- 🎞️ **焦点赛事画报 + 分区精选网格**：顶部焦点大卡突出热门蓝光赛事与当前生效的补帧模式（如 `蓝光 50M` · `DRBA 120 AI 补帧`）；下方支持按热门分区流畅切换，卡片呈现实时热度、蓝光码率标签、所属分区与一键关注。
+- 🎞️ **焦点赛事画报 + 分区精选网格**：顶部焦点大卡突出热门蓝光赛事与当前生效的补帧模式（如 `蓝光 50M` · `DRBA 2×`）；下方支持按热门分区流畅切换，卡片呈现实时热度、蓝光码率标签、所属分区与一键关注。
 - 📟 **底部实时硬件状态条**：清晰展示当前识别的显卡、生效推理后端与显示器刷新率。
 
 ---
@@ -65,7 +65,7 @@
 > *注：为避免公开仓库展示第三方实时直播版权画面，下方演示图已将视频流区域替换为柔和影院渐变舞台，外围界面、帧率遥测、播控坞与实时聊天均为实机界面。*
 
 - 📊 **实时画质与补帧帧率遥测**：直播间顶栏实时显示源分辨率、补帧前后帧率与码率（如图中 `1440p · 60→120fps · 2.1 Mbps`），点击或按 `I` 键呼出通透半透明视频监控浮窗。
-- 🎛️ **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、🔴 **一键无损录屏**（纯 Rust 流中继直采无损 `.flv`，零转码、时间戳自动归零，支持在设置中自定义保存路径并一键打开所在文件夹）、音量控制、**线路与清晰度独立切换**、**`DRBA 120` 补帧模式热切**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
+- 🎛️ **底部一体化悬浮播控坞**：集成暂停/恢复、刷新、🔴 **一键无损录屏**（纯 Rust 流中继直采无损 `.flv`，零转码、时间戳自动归零，支持在设置中自定义保存路径并一键打开所在文件夹）、音量控制、**线路与清晰度独立切换**、**`DRBA 2× / MVT 2× / RTX VSR` 补帧模式热切**、画面比例切换（自动/填充/拉伸/16:9/4:3）、弹幕开关与样式精调。
 - 🪟 **多形态观影模式**：右下角快捷切换 **窗口全屏 (`T`)**、**置顶锁比例迷你小窗 (`P`)**、**真全屏悬浮 HUD (`F`)**，拖拽边框实时自适应缩放且丝滑零卡顿。
 - 💬 **右侧三合一抽屉 + 底部弹幕发送栏**：支持「聊天」「弹幕设置（字号/透明度/屏幕占比/粗体/描边/屏蔽词）」「画面调校（RCAS 锐化/色彩）」随时调节；右下角配备与左侧播控栏等高齐平的弹幕发送栏，发出的弹幕同步上屏 120Hz 飘屏与聊天流。
 

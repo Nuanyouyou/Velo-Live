@@ -154,7 +154,7 @@ const hiddenSubCatCount = computed(() => {
 });
 
 const activeEngineShort = computed(() => {
-  return ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 120";
+  return ENGINE_OPTIONS.find((e) => e.id === store.config.engine.engine)?.short || "DRBA 2×";
 });
 
 // 焦点主推：稳定锚定在当前平台，切分区时不闪烁、不销毁、不引起整页跳动

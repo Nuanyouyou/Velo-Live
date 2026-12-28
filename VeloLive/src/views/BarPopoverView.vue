@@ -90,7 +90,7 @@ const vsrStackHint = computed(() => {
   if (selectedEngine.value === "mvt") return "CPU 补帧 + GPU 超分零冲突，最稳组合";
   if (selectedEngine.value === "drba_lite") return "均衡流畅 · 推荐搭配驱动「质量：低/中」";
   if (selectedEngine.value === "drba" || selectedEngine.value === "rife") {
-    return "高负载易卡顿 · 建议改用 MVT 120 / DRBA 轻量";
+    return "高负载易卡顿 · 建议改用 MVT 2× / DRBA 轻量";
   }
   return "补帧后叠加 RTX AI 超分（需 NVIDIA App 开启超分辨率）";
 });
@@ -567,10 +567,10 @@ async function toggleMute() {
                 </span>
               </div>
               <div class="text-[10.5px] font-medium text-[var(--accent)] mt-0.5">
-                720p / 低码率糊流同时享受 120 帧与高清超分
+                720p / 低码率糊流同时享受倍帧与高清超分
               </div>
               <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
-                在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。推荐搭配「MVT 120 + VSR」（CPU/GPU 零争抢最稳）或「DRBA 轻量 + VSR」（均衡流畅）；「DRBA 120 / RIFE + VSR」会同时争抢 GPU 张量核心，中端显卡易卡顿掉帧，仅适合高阶桌面独显。原画高码率流提升有限，日常建议关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
+                在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。推荐搭配「MVT 2× + VSR」（CPU/GPU 零争抢最稳）或「DRBA 轻量 + VSR」（均衡流畅）；「DRBA 2× / RIFE 2× + VSR」会同时争抢 GPU 张量核心，中端显卡易卡顿掉帧，仅适合高阶桌面独显。原画高码率流提升有限，日常建议关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
               </p>
             </div>
           </div>
@@ -578,12 +578,17 @@ async function toggleMute() {
       </div>
     </div>
 
-    <!-- 线路 / 画质 / 画面比例 / 搜索平台 统一浮出菜单 -->
+    <!-- 线路 / 画质 / 画面比例 / 搜索平台 统一浮出菜单（线路与画面比例全量展开无滚动条） -->
     <div
       v-else
       :key="`${kind}-${openSeq}`"
       role="menu"
-      class="popover-enter w-full max-h-full overflow-y-auto rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl p-1.5 text-[12px] text-[var(--text-primary)] space-y-0.5"
+      class="popover-enter w-full rounded-2xl bg-[var(--menu-bg)] backdrop-blur-xl p-1.5 text-[12px] text-[var(--text-primary)] space-y-0.5"
+      :class="
+        kind === 'aspect' || (kind === 'line' && streamLines.length <= 16)
+          ? 'overflow-visible'
+          : 'max-h-full overflow-y-auto'
+      "
       style="box-shadow: var(--menu-shadow);"
     >
       <template v-if="kind === 'search-platform'">
