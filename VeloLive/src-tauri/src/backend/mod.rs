@@ -388,13 +388,17 @@ impl EngineContext {
         let ctx = Arc::clone(self);
         std::thread::spawn(move || {
             let mut last_tel = Instant::now() - Duration::from_secs(2);
+            let mut prev_sample: Option<(Instant, i64, String, String, bool)> = None;
+            let mut smooth_drop_rate: Option<f64> = None;
+
             while !*stop_rx.borrow() {
                 if ctx.mpv.is_running() {
                     for act in ctx.mpv.poll_shortcuts() {
                         ctx.emit("player.shortcut", json!({ "action": act }));
                     }
                     if last_tel.elapsed() >= Duration::from_secs(1) {
-                        last_tel = Instant::now();
+                        let now = Instant::now();
+                        last_tel = now;
                         if let Some(raw) = ctx.mpv.read_telemetry() {
                             let need_playing = ctx
                                 .session
@@ -412,6 +416,90 @@ impl EngineContext {
                             }
 
                             let tel = if let Ok(s) = ctx.session.lock() {
+                                let active_backend = ctx.mpv.active_backend();
+                                let vsr_stacked = ctx.mpv.vsr_stacked();
+                                let engine_name = s.engine_cfg.engine.clone();
+                                let total_drops =
+                                    raw.dropped_frames.max(0) + raw.decoder_dropped.max(0);
+
+                                // 计算真实有效输出帧率：扣除每秒渲染/解码丢帧，避免算力不足卡顿时仍虚标 120fps
+                                let drop_rate = if raw.paused || raw.out_fps <= 1.0 {
+                                    prev_sample = None;
+                                    smooth_drop_rate = None;
+                                    0.0
+                                } else if let Some((
+                                    prev_t,
+                                    prev_drops,
+                                    ref prev_eng,
+                                    ref prev_be,
+                                    prev_vsr,
+                                )) = prev_sample
+                                {
+                                    let dt = now.duration_since(prev_t).as_secs_f64();
+                                    let same_pipe = *prev_eng == engine_name
+                                        && *prev_be == active_backend
+                                        && prev_vsr == vsr_stacked;
+                                    if same_pipe && total_drops >= prev_drops && dt >= 0.4 {
+                                        let inst = (total_drops - prev_drops) as f64 / dt;
+                                        let blended = match smooth_drop_rate {
+                                            Some(prev_r) => prev_r * 0.35 + inst * 0.65,
+                                            None => inst,
+                                        };
+                                        smooth_drop_rate = Some(blended);
+                                        // 过滤 1.5fps 以内的偶发单帧波动，保持稳态 120.0fps 不乱抖
+                                        if blended <= 1.5 && inst <= 1.5 {
+                                            0.0
+                                        } else {
+                                            blended
+                                        }
+                                    } else {
+                                        smooth_drop_rate = None;
+                                        0.0
+                                    }
+                                } else {
+                                    0.0
+                                };
+                                if !raw.paused && raw.out_fps > 1.0 {
+                                    prev_sample = Some((
+                                        now,
+                                        total_drops,
+                                        engine_name.clone(),
+                                        active_backend.clone(),
+                                        vsr_stacked,
+                                    ));
+                                }
+
+                                let effective_out_fps = if raw.out_fps > 1.0 {
+                                    ((raw.out_fps - drop_rate).clamp(0.0, raw.out_fps) * 10.0)
+                                        .round()
+                                        / 10.0
+                                } else {
+                                    raw.out_fps
+                                };
+
+                                // 校正 FLV 容器头虚标 60fps 的 30fps 实拍/户外流：
+                                // 高刷屏下 2x 补帧管线正常工作（输出 yuv420p 或已叠加 VSR）且滤镜标称输出为 ~60fps 时，
+                                // 说明真实源帧率为 ~30fps（已被 2x 补帧到 60fps），校正显示为 30→60fps 而非误导性的 60→60fps。
+                                let is_2x_interp = matches!(
+                                    engine_name.as_str(),
+                                    "drba" | "drba_lite" | "rife" | "mvt" | "svp"
+                                ) && active_backend != "none";
+                                let vs_confirmed =
+                                    raw.out_pixel_format.eq_ignore_ascii_case("yuv420p")
+                                        || vsr_stacked;
+                                let display_src_fps = if is_2x_interp
+                                    && vs_confirmed
+                                    && (raw.display_fps > 75.0 || raw.display_fps == 0.0)
+                                    && raw.height >= 240
+                                    && raw.src_fps >= 48.0
+                                    && raw.out_fps >= 42.0
+                                    && raw.out_fps <= 72.0
+                                {
+                                    ((raw.out_fps / 2.0) * 10.0).round() / 10.0
+                                } else {
+                                    raw.src_fps
+                                };
+
                                 let bitrate = s
                                     .relay_session
                                     .as_ref()
@@ -434,14 +522,14 @@ impl EngineContext {
                                     state: s.state.clone(),
                                     platform: s.platform.clone(),
                                     room_id: s.room_id.clone(),
-                                    engine: s.engine_cfg.engine.clone(),
-                                    gpu_backend: ctx.mpv.active_backend(),
-                                    vsr_stacked: ctx.mpv.vsr_stacked(),
+                                    engine: engine_name,
+                                    gpu_backend: active_backend,
+                                    vsr_stacked,
                                     quality: s.quality.clone(),
                                     line_name,
                                     quality_label,
-                                    src_fps: raw.src_fps,
-                                    out_fps: raw.out_fps,
+                                    src_fps: display_src_fps,
+                                    out_fps: effective_out_fps,
                                     display_fps: raw.display_fps,
                                     width: raw.width,
                                     height: raw.height,
@@ -470,6 +558,9 @@ impl EngineContext {
                             }
                         }
                     }
+                } else {
+                    prev_sample = None;
+                    smooth_drop_rate = None;
                 }
                 std::thread::sleep(Duration::from_millis(110));
             }

@@ -126,13 +126,16 @@ const isInterpSelected = computed(() =>
 );
 const vsrStackHint = computed(() => {
   if (!isInterpSelected.value) return "仅在补帧模式下生效（需 NVIDIA App 开启超分辨率）";
-  if (selectedEngine.value === "mvt") return "CPU 补帧 + GPU 超分零冲突，720p/低码率最稳";
-  if (selectedEngine.value === "drba_lite") return "推荐搭配 NVIDIA App「质量：低/中」档位";
+  if (selectedEngine.value === "mvt") return "CPU 补帧 + GPU 超分零冲突，最稳组合";
+  if (selectedEngine.value === "drba_lite") return "均衡流畅 · 推荐搭配驱动「质量：低/中」";
   if (selectedEngine.value === "drba" || selectedEngine.value === "rife") {
-    return "高算力负载 · 建议 RTX 4070 Ti / 4080+ 独显";
+    return "高负载易卡顿 · 建议改用 MVT 120 / DRBA 轻量";
   }
   return "补帧后叠加 RTX AI 超分（需 NVIDIA App 开启超分辨率）";
 });
+const isHeavyVsrCombo = computed(
+  () => vsrStack.value && (selectedEngine.value === "drba" || selectedEngine.value === "rife")
+);
 const activeEngineShort = computed(() => {
   const base = ENGINE_OPTIONS.find((e) => e.id === selectedEngine.value)?.short || "DRBA 120";
   if (isInterpSelected.value && vsrStack.value && supportsRtxVsr.value) {
@@ -556,7 +559,10 @@ async function enterWindowFullscreen() {
                 可选
               </span>
             </div>
-            <div class="text-[10px] text-[var(--text-muted)] mt-0.5 leading-snug truncate">
+            <div
+              class="text-[10px] mt-0.5 leading-snug truncate"
+              :class="isHeavyVsrCombo ? 'text-amber-500 font-medium' : 'text-[var(--text-muted)]'"
+            >
               {{ vsrStackHint }}
             </div>
           </div>
@@ -796,7 +802,7 @@ async function enterWindowFullscreen() {
             720p / 低码率糊流同时享受 120 帧与高清超分
           </div>
           <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-1">
-            在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。实测「MVT 120 + VSR」CPU/GPU 零争抢最稳；「DRBA 轻量 + VSR」均衡流畅；「DRBA 120 + VSR」仅建议 RTX 4070 Ti / 4080+ 桌面独显。原画 1440p 高码率流提升有限，建议日常关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
+            在补帧之后追加 NVIDIA RTX VSR 硬件超分（自动关闭 RCAS 避免双重锐化白边）。推荐搭配「MVT 120 + VSR」（CPU/GPU 零争抢最稳）或「DRBA 轻量 + VSR」（均衡流畅）；「DRBA 120 / RIFE + VSR」会同时争抢 GPU 张量核心，中端显卡易卡顿掉帧，仅适合高阶桌面独显。原画高码率流提升有限，日常建议关闭以省电降温。需先在 NVIDIA App 开启「RTX 视频增强 → 超分辨率」。
           </p>
         </div>
       </div>

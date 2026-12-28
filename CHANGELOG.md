@@ -4,6 +4,15 @@
 
 ---
 
+## [2026-12-28] — PC `v2.3.9` — 真实有效帧率监测、户外 30→60 帧源校正与模式说明精简
+
+### Windows PC 桌面端（`v2.3.9`）
+- **修复算力超载卡顿时帧率仍虚标 120fps 的问题（`backend/mod.rs`）**：`mpv` 的 `estimated-vf-fps` 仅反映滤镜时间戳标称帧率，不扣除渲染/解码丢帧；现改为按每秒 `frame-drop-count + decoder-frame-drop-count` 增量扣除并平滑滤波，畅玩无丢帧时保持 `120.0 fps`，一旦显卡超载丢帧（如 `DRBA 120 + VSR` / `RIFE + VSR`）即如实掉帧显示（如 `48 fps` / `32 fps`），不再误导用户。
+- **修复户外/手机 30fps 实拍流误显「60→60fps」的问题（`backend/mpv.rs` / `backend/mod.rs`）**：实测虎牙部分户外/手机直播间（如 `#485503`）实际源帧率仅 `~29–30fps`，但 FLV 容器头硬写 `framerate=60`，导致 2 倍补帧（`30→60fps`）后顶部胶囊错显 `60→60fps`；现结合 `video-out-params/pixelformat` 与高刷屏 2× 补帧状态自动校正源帧率显示为 `30→60fps`，同时避免运行期掉帧守护误报。
+- **精简并优化模式说明文案（`types/index.ts` / `BarPopoverView.vue` / `FullscreenHudView.vue`）**：移除「200+fps 高帧率余裕」「吞吐高 33%」等依赖单机测试的跑分话术，改为普适客观表述，并在选单底部对 `DRBA 120 / RIFE + VSR` 高负载组合增加橙色预警提示。
+
+---
+
 ## [2026-12-28] — PC `v2.3.8` — 新增可选「叠加 RTX VSR 超分」开关（RTX 显卡专属）
 
 ### Windows PC 桌面端（`v2.3.8`）

@@ -3,16 +3,16 @@
   "updated_at": "2026-12-28",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.8",
-    "tag": "v2.3.8",
+    "version": "2.3.9",
+    "tag": "v2.3.9",
     "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.8",
-    "setup_name": "Velo-Live-2.3.8-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.8/Velo-Live-2.3.8-win-x64-setup.exe",
-    "size_bytes": 4515349,
-    "portable_name": "Velo-Live-2.3.8-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.8/Velo-Live-2.3.8-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.8）\n- 新增可选「叠加 RTX VSR 超分」开关（NVIDIA RTX 显卡专属，非 RTX 显卡自动隐藏）：同步接入底部补帧选单、全屏/窗口全屏 HUD、直播间右侧画面抽屉与偏好设置，开启后可在补帧之后自动串联 D3D11 RTX VSR 超分并停用 RCAS 避免双重锐化白边。\n- 针对 720p / 低码率糊流可同时享受 120 帧与高清超分（实测推荐搭配 MVT 120 零算力争抢最稳，或 DRBA 轻量均衡流畅；1440p 原画高码率流日常建议关闭省电）。\n- 视频画质监控浮窗、底部控制栏胶囊与运行期掉帧守护全面适配叠加状态（实时显示「+ RTX VSR」，算力超载时支持一键关闭叠加超分）。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.9",
+    "setup_name": "Velo-Live-2.3.9-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.9/Velo-Live-2.3.9-win-x64-setup.exe",
+    "size_bytes": 4522823,
+    "portable_name": "Velo-Live-2.3.9-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.9/Velo-Live-2.3.9-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.9）\n- 修复算力不足卡顿丢帧时帧率虚标 120fps 的问题：实时输出帧率改为扣除每秒渲染/解码丢帧后的真实有效帧率，顶栏与视频画质监控如实反映当前流畅度。\n- 修复户外/手机直播间 FLV 容器头虚标 60fps（实际仅 30fps）导致 2 倍补帧后误显「60→60fps」的问题，现准确校正显示为「30→60fps」。\n- 优化「模式说明」与 RTX VSR 叠加提示文案：移除不适用于所有电脑的具体帧率跑分表述，并对高负载叠加组合（DRBA 120 / RIFE + VSR）增加醒目提示。"
   },
   "android": {
     "version": "1.5.2",

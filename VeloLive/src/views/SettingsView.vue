@@ -1609,6 +1609,15 @@ const capabilityChips = computed(() => {
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
                 <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.9</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 真实有效帧率监测、户外 30→60 帧源校正与模式说明精简</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  修复算力不足严重丢帧时实时帧率仍虚标 120fps 的问题（改为扣除每秒渲染/解码丢帧后的真实有效输出帧率）；修复部分户外/手机直播间因 FLV 容器头虚标 60fps（实际仅 30fps）导致 2 倍补帧后误显「60→60fps」的问题，现如实显示「30→60fps」；优化各补帧模式说明文案，移除依赖特定机器的帧率跑分表述并细化 VSR 叠加负载预警。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
+                <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.8</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 新增可选「叠加 RTX VSR 超分」开关（RTX 显卡专属）</span>
                 </div>
