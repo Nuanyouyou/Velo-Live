@@ -738,7 +738,7 @@ pub fn resolve_effective_backend(
     let can_trt = supports_trt && runtime.has_trt;
     let can_dml = supports_dml
         && runtime.has_dml
-        && (is_rife || runtime.has_drba_fp16_models || runtime.has_drba_models);
+        && (is_rife || runtime.has_drba_fp16_models);
     let can_vulkan = is_rife && runtime.has_vulkan_rife;
 
     let chosen = match preferred_backend {
@@ -794,8 +794,8 @@ pub fn compute_engine_matrix(
     let drba_ok = runtime.mpv_found
         && runtime.has_vapoursynth
         && matches!(drba_be.as_str(), "trt" | "dml")
-        && (drba_be != "dml" || runtime.has_drba_fp16_models || runtime.has_drba_models)
-        && runtime.has_drba_models;
+        && (drba_be != "dml" || runtime.has_drba_fp16_models)
+        && (drba_be != "trt" || runtime.has_drba_models);
 
     let rife_ok = runtime.mpv_found
         && runtime.has_vapoursynth

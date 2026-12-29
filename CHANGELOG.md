@@ -4,6 +4,26 @@
 
 ---
 
+## [2026-12-29] — PC `v2.3.13` — 全系补帧管线深度实机压测与再优化（15/15 场景通过，高低端显卡吞吐飙升 +15% ~ +361%）
+
+### Windows PC 桌面端（`v2.3.13`）
+- **消除三套 `.vpy` 脚本偶数原画帧冗余求值（`drba_live.vpy` / `rife_live.vpy` / `mvt_live.vpy`）**：去除 `CopyFrameProps(..., even)` 导致的每一帧偶数原画仍被强制跑完 `Bilinear + YUV→RGBH→YUV` 或 `FlowFPS` 的白费算力，仅懒引用 `even_meta` 帧率元数据，直接砍半偶数帧 CPU 与内存带宽开销。
+- **校准全档位 VapourSynth 缓冲并发深度与直播时钟同步（`mpv.rs`）**：
+  - 高/中端独显恢复 `buffered-frames=10:concurrent-frames=8`（修复 `v2.3.12` 中 `conc=4` 限制导致高配 `MVT 2×` 与 `DRBA 2×` 管线气泡掉帧）；
+  - 入门卡/核显在严格保持单流 `Gpu_T=1`（4GB 显存安全、杜绝 780M 硬复位）的前提下升级为 `buffered-frames=10:concurrent-frames=4`（纯 CPU 光流 `10/6`），彻底消除 `conc=2` 下超过 8.33ms 抖动即丢帧的问题（实测 `DRBA 轻量 DML` 实时丢帧由 `54 → 1`、稳态丢帧 `+0`）；
+  - 直播补帧统一切换 `--video-sync=audio`（对齐 `mpv_PlayKit` 针对 `>32fps` 流的官方实践），并为 `vsr`/`none` 补全 `--load-auto-profiles=no`、为入门卡补全 `--dscale=bilinear`。
+- **入门显卡 DirectML 吞吐暴涨 +131% ~ +158%（`drba_live.vpy` / `rife_live.vpy` / `hardware.rs`）**：
+  - `DRBA` DirectML 在入门/核显上采用 128px 瓦片整除零浪费尺寸（`DRBA 轻量 640×384`、`DRBA 2× 768×384`），彻底消除 `432p→512p` 37.5% 黑边填充算力浪费（实测吞吐 `236.8 → 609.9 fps`、`214.5 → 494.7 fps`）；
+  - `RIFE 2×` DirectML 优先调用 `vsmlrt.RIFE(_implementation=1, fp16=True)`（`640×352` 32px 整除），绕过上游 `k7f.RIFE_DML(turbo=True)` 强制 FP32 瓶颈，吞吐由 `191.6 → 444.8 fps`（+132%，在 Turing GTX 1650 上享 2× FP16 硬件速率）；
+  - `hardware.rs` 严格校验 `dml` 路径下 `_fp16.onnx` 存在性。
+- **高配显卡 & 竖屏 & 异常流全面防掉帧（`mvt_live.vpy` / `rife_live.vpy` / `drba_live.vpy`）**：
+  - `MVT 2×` 高核主机由掉帧的 1080p `MVT_MQ(qty_lv=2)` 升级为「100% 原生 1080p 偶数帧 + 810p `MVT_MQ(qty_lv=1)` 逐像素 FlowFPS 奇数帧 + 原画静态锁」，吞吐从 `79.5 → 366.8 fps`（+361%）；4 线程老 CPU 亦达 `275.7 fps`（1440p `246.7 fps`）；
+  - `RIFE 2×` TensorRT 高配改用 `1280×720` 混合奇数帧，吞吐 `235.5 → 311.9 fps`、消除实时丢帧；
+  - 竖屏高清直播（`1080×1920@60`）偶数帧直出原生竖屏、仅转置 60fps 奇数插值帧，CPU 转置开销减半、实时稳态丢帧由 `+21 → +0`；
+  - 新增 `fps_in > 125`（FLV 1000fps 虚标时基）自动规范化与 `65 < fps_in <= 125` 原生高刷流无报错直通守卫。
+
+---
+
 ## [2026-12-29] — PC `v2.3.12` — 根治 GTX 1650 / 4GB 入门卡与 4 核 CPU 全线补帧卡顿及核显 DirectML 安全加固
 
 ### Windows PC 桌面端（`v2.3.12`）

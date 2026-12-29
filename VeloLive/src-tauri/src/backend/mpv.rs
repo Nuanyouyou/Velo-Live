@@ -451,21 +451,27 @@ impl MpvController {
                 }
             };
             let is_light_gpu = matches!(gpu_tier, "entry" | "igpu");
-            // 显式限制 concurrent-frames：防止 4GB 显存入门卡/核显默认按 CPU 全线程并发排队（8~16 帧同时驻留）导致显存爆满掉帧
+            // 经过实机压测校准的缓冲与并发深度：
+            // - 高/中端独显：(10, 8) 充分喂饱双 CUDA 流与高核 CPU，避免 conc=4 导致 DRBA 2×/MVT 2× 管线气泡；
+            // - 入门独显/核显 AI 补帧：(10, 4) 配合脚本内单流 Gpu_T=1，既严格锁低显存占用、杜绝 780M 并发拉扯，
+            //   又让 CPU 预处理与 GPU 推理形成流水线并留足 83ms 抖动缓冲（彻底消除 conc=2 下的周期性丢帧）；
+            // - 入门独显/核显纯 CPU 光流：(10, 6) 零显存压力且充分释放多核吞吐。
             let (vs_buf, vs_conc) = if is_light_gpu {
                 if matches!(resolved_backend, "mvt" | "svp") {
-                    (6, 4)
+                    (10, 6)
                 } else {
-                    (6, 2)
+                    (10, 4)
                 }
             } else {
-                (8, 4)
+                (10, 8)
             };
             // 采用 mpv_PlayKit 官方推荐的 auto-copy 硬解回拷：由 GPU 专用解码模块解 H.264/HEVC（释放 CPU 给 MVTools 与帧调度，不占用 3D 算力）
             args.push("--hwdec=auto-copy".into());
             args.push("--hwdec-codecs=h264,hevc,vp8,vp9,av1".into());
             args.push("--load-auto-profiles=no".into());
-            args.push("--video-sync=display-resample".into());
+            // 直播流实时推流使用 video-sync=audio（对齐 mpv_PlayKit 官方 [vsync_auto] 针对 >32fps 的最佳实践），
+            // 避免非整数倍刷屏率（如 144Hz/165Hz 看 120fps）下 display-resample 强拉直播音频时钟导致周期性掉帧
+            args.push("--video-sync=audio".into());
             args.push("--interpolation=no".into());
             vf_chain.push(format!(
                 "vapoursynth=file=\"{}\":buffered-frames={vs_buf}:concurrent-frames={vs_conc}",
@@ -479,11 +485,13 @@ impl MpvController {
         } else if use_vsr {
             args.push("--hwdec=d3d11va".into());
             args.push("--gpu-api=d3d11".into());
+            args.push("--load-auto-profiles=no".into());
             // 必须使用 format=nv12：在 mpv gpu-next / d3d11 下 format=bgra 会导致 D3D11 CreateShaderResourceView 报 0x80070057 并渲染纯紫屏
             vf_chain.push(format!("d3d11vpp=scale={scale_str}:scaling-mode=nvidia:format=nv12"));
             args.push("--glsl-shaders-clr".into());
         } else {
             args.push("--hwdec=auto-safe".into());
+            args.push("--load-auto-profiles=no".into());
         }
 
         if !vf_chain.is_empty() {
@@ -493,11 +501,12 @@ impl MpvController {
         if visual_cfg.cs_tune {
             args.push("--target-trc=srgb".into());
             if !any_vsr {
-                // 入门独显（GTX 1650/1050Ti/RX 6400 等）与核显在 120fps 补帧输出时改用轻量 bilinear 渲染并跳过重型 RCAS 着色器，
+                // 入门独显（GTX 1650/1050Ti/RX 6400 等）与核显在 120fps 补帧输出时改用轻量 bilinear 呈帧（含 dscale）并跳过重型 RCAS 着色器，
                 // 释放 20~40% 显卡呈帧压力（避免双显卡 Optimus 核显呈帧瓶颈与 4GB 显存争抢）；高/中端独显保持 spline36 + RCAS
                 if use_interp && matches!(gpu_tier, "entry" | "igpu") {
                     args.push("--scale=bilinear".into());
                     args.push("--cscale=bilinear".into());
+                    args.push("--dscale=bilinear".into());
                 } else {
                     args.push("--scale=spline36".into());
                     args.push("--cscale=spline36".into());

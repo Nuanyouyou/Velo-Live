@@ -3,16 +3,16 @@
   "updated_at": "2026-12-29",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.12",
-    "tag": "v2.3.12",
+    "version": "2.3.13",
+    "tag": "v2.3.13",
     "published_at": "2026-12-29",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.12",
-    "setup_name": "Velo-Live-2.3.12-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.12/Velo-Live-2.3.12-win-x64-setup.exe",
-    "size_bytes": 4522084,
-    "portable_name": "Velo-Live-2.3.12-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.12/Velo-Live-2.3.12-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.12）\n- 根治 GTX 1650 等 4GB 显存无 Tensor Core 入门卡与 4核/6核 CPU 全线补帧卡顿问题：\n  - 自动路由中无 Tensor Core 的 GTX 卡即使曾装过 vs_nv 也优先走免编译低显存 DirectML，不再强推耗时编译与爆显存的 TensorRT。\n  - 入门卡/核显统一锁定单流 Gpu_T=1 与受控 concurrent-frames=2，显存占用减半防 4GB 爆显存，同时规避 Ryzen APU 核显并发 DirectML 引发驱动复位。\n  - MVT 2× 在 4核/6核 CPU 上升级「100% 原生 1080p 偶数帧 + 720p 快速 FlowFPS 奇数帧 + 原画静态文字锁」混合管线，提速 4~5 倍且杜绝块状撕裂。\n  - DRBA / RIFE DirectML 按清晰/轻量细化 480p / 432p / 384p 档位，入门卡补帧自动切换轻量 bilinear 呈帧释放 20~40% 显卡余量。高阶 RTX 显卡画质与性能完全不变。"
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.13",
+    "setup_name": "Velo-Live-2.3.13-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.13/Velo-Live-2.3.13-win-x64-setup.exe",
+    "size_bytes": 4520271,
+    "portable_name": "Velo-Live-2.3.13-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.13/Velo-Live-2.3.13-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.13）\n- 全系补帧与超分管线实机压测再提速（15/15 场景零掉帧通过，兼顾高端 RTX 与 GTX 1650/4核 CPU）：\n  - 消除三套补帧脚本中偶数原画帧的冗余求值（YUV→RGBH→YUV / FlowFPS），大幅降低 CPU 与内存带宽占用。\n  - 校准 VapourSynth 缓冲深度与并发流（高/中端独显 10/8、入门卡 AI 10/4 + 单流 Gpu_T=1、入门 CPU 光流 10/6），并统一直播时钟同步为 video-sync=audio，彻底消除高配 MVT 2× / RIFE 2× 与低配 DirectML 的周期性丢帧。\n  - 入门卡 DirectML 启用 128px/32px 瓦片整除对齐（DRBA 轻量 640×384 吞吐暴涨 +158%，DRBA 2× 768×384 +131%）；RIFE 2× DirectML 升级 FP16 (_implementation=1) 绕过强制 FP32 瓶颈（吞吐 +132%）。\n  - MVT 2× 高配主机同步升级 810p 混合逐像素 FlowFPS（吞吐 +361%，零掉帧），4 线程老 CPU 亦稳跑 275fps；竖屏 1080×1920 仅转置奇数帧，稳态丢帧归零；新增 1000fps FLV 异常容器头与 120fps 原生高刷流容错保护。"
   },
   "android": {
     "version": "1.5.2",
