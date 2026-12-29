@@ -1609,6 +1609,15 @@ const capabilityChips = computed(() => {
             <div class="space-y-2.5 text-[12px]">
               <div class="pl-3 border-l-2 border-[var(--accent)] space-y-0.5">
                 <div class="flex items-center gap-2">
+                  <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.12</span>
+                  <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 根治 GTX 1650 / 4GB 入门卡与 4 核 CPU 全线补帧卡顿</span>
+                </div>
+                <p class="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                  针对 GTX 1650 等 4GB 显存无 Tensor Core 入门卡、4核/6核 CPU 与核显全面重塑低负载补帧管线：自动路由中无 Tensor Core 的 GTX 卡即使曾装过 vs_nv 也优先走免编译 DirectML；入门卡/核显统一启用单流 Gpu_T=1 与受控 concurrent-frames（防 4GB 爆显存与核显瞬态复位）；MVT 2× 在 4/6 核 CPU 上升级「100% 原生 1080p 偶数帧 + 720p 快速 FlowFPS 奇数帧 + 原画静态文字锁」（提速 4~5 倍）；DRBA/RIFE DirectML 按清晰/轻量细化 480p/432p/384p 混合档位；同时在入门卡 120fps 呈帧阶段自动切换轻量化 bilinear 渲染释放显卡余量。高阶 RTX 独显画质与性能完全不变。
+                </p>
+              </div>
+              <div class="pl-3 border-l-2 border-[var(--border-strong)] space-y-0.5">
+                <div class="flex items-center gap-2">
                   <span class="font-mono-tech font-semibold text-[var(--text-primary)]">v2.3.11</span>
                   <span class="text-[11px] text-[var(--text-muted)]">2026.12 · 补帧模式统一「直白倍帧」命名、小窗支持叠加 RTX 超分与选单全量展开</span>
                 </div>

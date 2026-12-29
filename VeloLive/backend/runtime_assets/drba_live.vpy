@@ -88,7 +88,10 @@ Fps_Num = 2
 Fps_Den = 1
 Sc_Mode = 1
 Gpu = max(0, min(2, _env_int("VELO_GPU_ID", 0)))
-Gpu_T = 2
+# 入门独显（如 GTX 1650 4GB）与核显（如 AMD 780M）强制单流 Gpu_T=1：
+# 显存占用直接减半避免 4GB 卡爆显存掉帧，同时防止核显并发 DirectML 瞬态拉扯引发驱动复位
+Is_Light_Gpu = Gpu_Tier in {"entry", "igpu"}
+Gpu_T = 1 if Is_Light_Gpu else 2
 Ws_Size = 0
 Lk_Fmt = False
 Enable_Hud_Lock = _env_bool("LIVEFLOW_HUD_LOCK", True)
@@ -112,6 +115,9 @@ else:
         clip = core.std.Transpose(clip)
 
     ret = k7f.FPS_CTRL(clip, fps_in=fps_in, fps_max=65.0, fps_ret=True)
+    if Is_Light_Gpu and clip.height > H_Pre:
+        _w_pre = max(320, (int(round(clip.width * (float(H_Pre) / clip.height))) // 2) * 2)
+        clip = core.resize.Bilinear(clip, width=_w_pre, height=H_Pre)
     clip = k7f.FMT_CTRL(clip, h_max=H_Pre, fmt_pix=1 if Lk_Fmt else 0)
 
     _pad_l = _pad_r = _pad_t = _pad_b = 0
@@ -130,26 +136,37 @@ else:
             clip = core.std.AddBorders(clip, left=_pad_l, right=_pad_r, top=_pad_t, bottom=_pad_b)
 
     # 混合全分辨率高画质策略：
-    # - TRT DRBA 120 (turbo=1)：全分辨率 1920x1080 推理 + MaskedMerge（实测 RTX 4060 Laptop ~151fps）
-    # - TRT DRBA 轻量 (turbo=2, 60->120)：100% 原生 1080p 偶数帧 + 1280x720 DRBA 奇数帧（实测 ~191fps，吞吐 +33%，显存/功耗显著更低）
-    # - DirectML：按显卡档位自适应 810p(high)/720p(mid)/540p(entry/igpu) 奇数 AI 帧 + 100% 原画偶数帧
+    # - 高/中端 RTX TensorRT：DRBA 2× (turbo=1) 全分辨率 1080p，DRBA 轻量 (turbo=2) 1080p 原画偶数帧 + 720p AI 奇数帧
+    # - 入门卡（如 GTX 1650 手动选 TRT）：1080p 原画偶数帧 + 540p(清晰)/432p(轻量) AI 奇数帧，单流 Gpu_T=1
+    # - DirectML：清晰/轻量分档自适应，入门卡/核显采用 480p(清晰)/432p(轻量) + 单流 Gpu_T=1 + 100% 原画偶数帧与静态文字锁
     _hybrid_w = 0
     _hybrid_h = 0
     if Backend == "trt":
-        if Turbo_HighFps == 2 and fps_in > 35 and Fps_Num == 2 and Fps_Den == 1:
-            _hybrid_w, _hybrid_h = 1280, 720
+        if fps_in > 35 and Fps_Num == 2 and Fps_Den == 1:
+            if Is_Light_Gpu:
+                _hybrid_w, _hybrid_h = (768, 432) if Turbo_HighFps == 2 else (960, 540)
+            elif Turbo_HighFps == 2:
+                _hybrid_w, _hybrid_h = 1280, 720
     elif Backend == "dml":
         if fps_in > 35:
-            _dml_ai_h = 810 if Gpu_Tier == "high" else (720 if Gpu_Tier == "mid" else 540)
+            if Gpu_Tier == "high":
+                _dml_ai_h = 720 if Turbo_HighFps == 2 else 810
+            elif Gpu_Tier == "mid":
+                _dml_ai_h = 540 if Turbo_HighFps == 2 else 720
+            else:
+                _dml_ai_h = 432 if Turbo_HighFps == 2 else 480
         else:
-            _dml_ai_h = 1080 if Gpu_Tier in {"high", "mid"} else 720
+            if Gpu_Tier in {"high", "mid"}:
+                _dml_ai_h = 720 if Turbo_HighFps == 2 else 1080
+            else:
+                _dml_ai_h = 540 if Turbo_HighFps == 2 else 720
         if Fps_Num == 2 and Fps_Den == 1 and clip.height > _dml_ai_h:
             _hybrid_h = (_dml_ai_h // 2) * 2
             _hybrid_w = max(320, (int(round(clip.width * (_hybrid_h / clip.height))) // 8) * 8)
 
     _use_hybrid = _hybrid_w > 0 and _hybrid_h > 0
 
-    if Backend == "dml" and fps_in > 35:
+    if (Backend == "dml" or Is_Light_Gpu) and fps_in > 35:
         Sc_Mode = 0
         turbo_mode = 2
     else:
@@ -290,7 +307,7 @@ else:
             prev_o = _fit_len(prev, odd_len)
             sy_o = _fit_len(static_y_soft, odd_len)
 
-            if Recover_Odd_Sharpness:
+            if Recover_Odd_Sharpness and not Is_Light_Gpu:
                 interp_y = interp.std.ShufflePlanes(0, vs.GRAY).std.Convolution(
                     matrix=[0, -1, 0, -1, 28, -1, 0, -1, 0], divisor=24
                 )

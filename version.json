@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28",
+  "updated_at": "2026-12-29",
   "release_page": "https://github.com/Nuanyouyou/Velo-Live/releases",
   "pc": {
-    "version": "2.3.11",
-    "tag": "v2.3.11",
-    "published_at": "2026-12-28",
-    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.11",
-    "setup_name": "Velo-Live-2.3.11-win-x64-setup.exe",
-    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.11/Velo-Live-2.3.11-win-x64-setup.exe",
-    "size_bytes": 4522030,
-    "portable_name": "Velo-Live-2.3.11-win-x64-portable.zip",
-    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.11/Velo-Live-2.3.11-win-x64-portable.zip",
-    "notes": "### Windows PC 桌面端（v2.3.11）\n- 补帧与超分模式全面升级「直白倍帧」命名：DRBA 2×（DRBA 清晰倍帧）、DRBA 轻量（DRBA 轻量倍帧）、RIFE 2×（RIFE 柔和倍帧）、MVT 2×（MVTools 通用光流）、RTX VSR（NVIDIA RTX 超分）、原画直出，贴合 60→120 与 30→60 双倍帧率机制。\n- 小窗模式（Mini HUD）引擎选单新增 RTX 显卡专属「叠加 RTX VSR 超分」开关并同步显示「+ VSR」徽标，优化默认小窗宽度下控件自适应显示。\n- 窗口与全屏模式下的「官方线路」与「画面比例」弹出选单去除上下滚动条，全部选项一览展开无需滑动。"
+    "version": "2.3.12",
+    "tag": "v2.3.12",
+    "published_at": "2026-12-29",
+    "release_url": "https://github.com/Nuanyouyou/Velo-Live/releases/tag/v2.3.12",
+    "setup_name": "Velo-Live-2.3.12-win-x64-setup.exe",
+    "setup_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.12/Velo-Live-2.3.12-win-x64-setup.exe",
+    "size_bytes": 4522084,
+    "portable_name": "Velo-Live-2.3.12-win-x64-portable.zip",
+    "portable_url": "https://github.com/Nuanyouyou/Velo-Live/releases/download/v2.3.12/Velo-Live-2.3.12-win-x64-portable.zip",
+    "notes": "### Windows PC 桌面端（v2.3.12）\n- 根治 GTX 1650 等 4GB 显存无 Tensor Core 入门卡与 4核/6核 CPU 全线补帧卡顿问题：\n  - 自动路由中无 Tensor Core 的 GTX 卡即使曾装过 vs_nv 也优先走免编译低显存 DirectML，不再强推耗时编译与爆显存的 TensorRT。\n  - 入门卡/核显统一锁定单流 Gpu_T=1 与受控 concurrent-frames=2，显存占用减半防 4GB 爆显存，同时规避 Ryzen APU 核显并发 DirectML 引发驱动复位。\n  - MVT 2× 在 4核/6核 CPU 上升级「100% 原生 1080p 偶数帧 + 720p 快速 FlowFPS 奇数帧 + 原画静态文字锁」混合管线，提速 4~5 倍且杜绝块状撕裂。\n  - DRBA / RIFE DirectML 按清晰/轻量细化 480p / 432p / 384p 档位，入门卡补帧自动切换轻量 bilinear 呈帧释放 20~40% 显卡余量。高阶 RTX 显卡画质与性能完全不变。"
   },
   "android": {
     "version": "1.5.2",

@@ -4,6 +4,19 @@
 
 ---
 
+## [2026-12-29] — PC `v2.3.12` — 根治 GTX 1650 / 4GB 入门卡与 4 核 CPU 全线补帧卡顿及核显 DirectML 安全加固
+
+### Windows PC 桌面端（`v2.3.12`）
+- **修复无 Tensor Core 显卡（如 GTX 1650/1660/10xx）安装 `vs_nv` 后仍被强推 TensorRT 导致编译卡死与爆显存的问题（`hardware.rs`）**：自动路由策略改为仅真正具备 Tensor Core 的 NVIDIA RTX 显卡（`supports_rtx_vsr`）默认走 TensorRT，无 Tensor Core 的 GTX 卡自动优先走免编译低显存 DirectML（仍保留手动切换选项）。
+- **入门独显（4GB VRAM）与核显全面启用单流 `Gpu_T=1` 与显式 `:concurrent-frames=` 限流（`drba_live.vpy` / `rife_live.vpy` / `mpv.rs`）**：
+  - 将 `entry` / `igpu` 档位的 DirectML / TensorRT 并发流由 `2` 降至 `1`、VapourSynth 并发帧上限显式限制为 `concurrent-frames=2`（光流模式 `4`），显存占用直接减半以杜绝 4GB 显存溢出到共享内存造成的幻灯片掉帧，同时规避 AMD Ryzen APU（如 Radeon 780M）并发 DirectML `gpu_t=2` 触发驱动级硬复位的隐患。
+- **重塑 4核/6核 CPU 上的 `MVT 2×` 通用光流管线（`mvt_live.vpy`）**：
+  - 针对 `entry` / `igpu` 或 `<=12` 逻辑线程 CPU（如 GTX 1650 常见的 i5-9300H / 10300H / 9400F），升级为「**100% 原生 1080p 偶数帧 + 720p 快速逐像素 FlowFPS 奇数帧（`qty_lv=1` / ≤6 线程走 `MVT_LQ`）+ 100% 原画静态文字锁**」混合管线，相比全 1080p `MVT_MQ(qty_lv=2)` 提速 4~5 倍且杜绝块状撕裂；8核16线程及以上高配主机保持全 1080p `MVT_MQ(qty_lv=2)` 不变。
+- **细化 `DRBA` / `RIFE` 在入门卡与核显上的混合档位与 `mpv` 轻量呈帧（`drba_live.vpy` / `rife_live.vpy` / `mpv.rs`）**：
+  - DirectML 模式正式区分 `DRBA 2×` 与 `DRBA 轻量`（`entry`/`igpu` 为 `480p` / `432p`，`mid` 为 `720p` / `540p`，`high` 为 `810p` / `720p`）；`RIFE 2×` 在 `entry`/`igpu` DirectML FP32 路径下调至 `384p` 混合奇数帧；`entry`/`igpu` 开启补帧时 `mpv` 自动切为轻量 `bilinear` 呈帧并跳过重型 120fps RCAS 着色器、1440p 原画流改用高速 Bilinear 预处理，释放 20~40% 显卡与 CPU 余量。高阶 RTX 独显画质与性能零妥协。
+
+---
+
 ## [2026-12-28] — PC `v2.3.11` — 补帧模式统一「直白倍帧」命名、小窗叠加 RTX 超分与选单无滚动全量展示
 
 ### Windows PC 桌面端（`v2.3.11`）

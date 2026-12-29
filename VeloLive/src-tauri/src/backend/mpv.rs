@@ -450,6 +450,17 @@ impl MpvController {
                     }
                 }
             };
+            let is_light_gpu = matches!(gpu_tier, "entry" | "igpu");
+            // 显式限制 concurrent-frames：防止 4GB 显存入门卡/核显默认按 CPU 全线程并发排队（8~16 帧同时驻留）导致显存爆满掉帧
+            let (vs_buf, vs_conc) = if is_light_gpu {
+                if matches!(resolved_backend, "mvt" | "svp") {
+                    (6, 4)
+                } else {
+                    (6, 2)
+                }
+            } else {
+                (8, 4)
+            };
             // 采用 mpv_PlayKit 官方推荐的 auto-copy 硬解回拷：由 GPU 专用解码模块解 H.264/HEVC（释放 CPU 给 MVTools 与帧调度，不占用 3D 算力）
             args.push("--hwdec=auto-copy".into());
             args.push("--hwdec-codecs=h264,hevc,vp8,vp9,av1".into());
@@ -457,7 +468,7 @@ impl MpvController {
             args.push("--video-sync=display-resample".into());
             args.push("--interpolation=no".into());
             vf_chain.push(format!(
-                "vapoursynth=file=\"{}\":buffered-frames=8",
+                "vapoursynth=file=\"{}\":buffered-frames={vs_buf}:concurrent-frames={vs_conc}",
                 to_posix_path(script_path)
             ));
             if use_vsr_stack {
@@ -482,21 +493,28 @@ impl MpvController {
         if visual_cfg.cs_tune {
             args.push("--target-trc=srgb".into());
             if !any_vsr {
-                args.push("--scale=spline36".into());
-                args.push("--cscale=spline36".into());
-                args.push(format!(
-                    "--glsl-shader-opts-append=QCOM_SGEDS_ms_RT/STR={:.1}",
-                    visual_cfg.qcom_strength
-                ));
-                if assets.rcas_glsl.exists() {
+                // 入门独显（GTX 1650/1050Ti/RX 6400 等）与核显在 120fps 补帧输出时改用轻量 bilinear 渲染并跳过重型 RCAS 着色器，
+                // 释放 20~40% 显卡呈帧压力（避免双显卡 Optimus 核显呈帧瓶颈与 4GB 显存争抢）；高/中端独显保持 spline36 + RCAS
+                if use_interp && matches!(gpu_tier, "entry" | "igpu") {
+                    args.push("--scale=bilinear".into());
+                    args.push("--cscale=bilinear".into());
+                } else {
+                    args.push("--scale=spline36".into());
+                    args.push("--cscale=spline36".into());
                     args.push(format!(
-                        "--glsl-shaders-append={}",
-                        to_posix_path(&assets.rcas_glsl)
+                        "--glsl-shader-opts-append=QCOM_SGEDS_ms_RT/STR={:.1}",
+                        visual_cfg.qcom_strength
                     ));
-                    args.push(format!(
-                        "--glsl-shader-opts-append=cs_rcas/SHARPNESS={:.2}",
-                        visual_cfg.rcas_sharpness
-                    ));
+                    if assets.rcas_glsl.exists() {
+                        args.push(format!(
+                            "--glsl-shaders-append={}",
+                            to_posix_path(&assets.rcas_glsl)
+                        ));
+                        args.push(format!(
+                            "--glsl-shader-opts-append=cs_rcas/SHARPNESS={:.2}",
+                            visual_cfg.rcas_sharpness
+                        ));
+                    }
                 }
             }
             args.push("--deband=no".into());

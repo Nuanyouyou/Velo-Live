@@ -748,10 +748,18 @@ pub fn resolve_effective_backend(
         "mvt" if runtime.has_mvtools => "mvt",
         "svp" if runtime.has_svp => "svp",
         _ => {
-            if gpu_vendor == "nvidia" && can_trt {
+            // 仅真正具备 Tensor Core 的 NVIDIA RTX 显卡（supports_rtx_vsr）默认优先走 TensorRT；
+            // 无 Tensor Core 的 GTX 1650/1660/10xx 即使安装了 vs_nv 包也自动优先走免编译低显存 DirectML，
+            // 避免长时间 trtexec 编译卡死与 4GB 显存溢出（用户仍可在设置中手动指定 TensorRT）
+            let prefers_trt = gpu_vendor == "nvidia"
+                && primary_gpu.map(|g| g.supports_rtx_vsr).unwrap_or(false)
+                && can_trt;
+            if prefers_trt {
                 "trt"
             } else if can_dml {
                 "dml"
+            } else if gpu_vendor == "nvidia" && can_trt {
+                "trt"
             } else if can_vulkan {
                 "vulkan"
             } else if runtime.has_svp {
@@ -1084,6 +1092,14 @@ mod tests {
         assert_eq!(be_1650, "mvt");
         assert_eq!(pack_1650, "standard_dml");
         assert!(matrix_1650.iter().find(|e| e.id == "drba_lite").unwrap().available);
+
+        // 即使 GTX 1650 曾安装过 vs_nv（同时含 TRT 与 DML），自动模式也必须优先走免编译低显存 DirectML 而非强跑无 Tensor Core 的 TensorRT
+        let (drba_be_1650_vsnv, _) =
+            resolve_effective_backend(Some(&gtx1650), &rt_trt, "drba_lite", "auto", -1);
+        assert_eq!(drba_be_1650_vsnv, "dml");
+        let (rife_be_1650_vsnv, _) =
+            resolve_effective_backend(Some(&gtx1650), &rt_trt, "rife", "auto", -1);
+        assert_eq!(rife_be_1650_vsnv, "dml");
 
         // AMD 入门卡 RX 6500 XT 归入 entry，同样默认推荐 mvt
         let rx6500 = classify_gpu(

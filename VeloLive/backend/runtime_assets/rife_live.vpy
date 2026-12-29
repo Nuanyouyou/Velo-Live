@@ -89,7 +89,9 @@ Fps_Num = 2
 Fps_Den = 1
 Sc_Mode = 1
 Gpu = max(0, min(2, _env_int("VELO_GPU_ID", 0)))
-Gpu_T = 2
+# 入门独显（GTX 1650 4GB）与核显强制单流 Gpu_T=1，避免显存爆满与 APU 驱动瞬态复位
+Is_Light_Gpu = Gpu_Tier in {"entry", "igpu"}
+Gpu_T = 1 if Is_Light_Gpu else 2
 Ws_Size = 0
 Lk_Fmt = False
 Enable_Hud_Lock = _env_bool("LIVEFLOW_HUD_LOCK", True)
@@ -110,6 +112,9 @@ else:
         clip = core.std.Transpose(clip)
 
     ret = k7f.FPS_CTRL(clip, fps_in=fps_in, fps_max=65.0, fps_ret=True)
+    if Is_Light_Gpu and clip.height > H_Pre:
+        _w_pre = max(320, (int(round(clip.width * (float(H_Pre) / clip.height))) // 2) * 2)
+        clip = core.resize.Bilinear(clip, width=_w_pre, height=H_Pre)
     clip = k7f.FMT_CTRL(clip, h_max=H_Pre, fmt_pix=1 if Lk_Fmt else 0)
 
     # TensorRT 模式统一规整到 1920x1080，确保 100% 复用固定分辨率 .engine 缓存秒开不重编
@@ -133,17 +138,20 @@ else:
     _hybrid_h = 0
     if Backend == "trt":
         if fps_in > 35 and Fps_Num == 2 and Fps_Den == 1:
-            # 60->120fps：高阶 RTX 用 1440x810（实测 200+ fps），主流 RTX 用 1280x720（实测 203+ fps），彻底杜绝冻屏掉帧
             if Gpu_Tier == "high":
                 _hybrid_w, _hybrid_h = 1440, 810
-            else:
+            elif Gpu_Tier == "mid":
                 _hybrid_w, _hybrid_h = 1280, 720
+            else:
+                _hybrid_w, _hybrid_h = 768, 432
+                Sc_Mode = 0
     elif Backend in {"dml", "vulkan"}:
+        # k7f.RIFE_DML(turbo=True) 底层使用 FP32，入门卡/核显降至 384p + 单流 Gpu_T=1 兼顾 1080p 原画偶数帧与稳帧
         if fps_in > 35:
-            _dml_ai_h = 540 if Gpu_Tier == "high" else (480 if Gpu_Tier == "mid" else 432)
+            _dml_ai_h = 540 if Gpu_Tier == "high" else (480 if Gpu_Tier == "mid" else 384)
             Sc_Mode = 0
         else:
-            _dml_ai_h = 720 if Gpu_Tier in {"high", "mid"} else 540
+            _dml_ai_h = 720 if Gpu_Tier in {"high", "mid"} else 480
         if Fps_Num == 2 and Fps_Den == 1 and clip.height > _dml_ai_h:
             _hybrid_h = (_dml_ai_h // 2) * 2
             _hybrid_w = max(320, (int(round(clip.width * (_hybrid_h / clip.height))) // 8) * 8)
@@ -284,7 +292,7 @@ else:
             prev_o = _fit_len(prev, odd_len)
             sy_o = _fit_len(static_y_soft, odd_len)
 
-            if Recover_Odd_Sharpness:
+            if Recover_Odd_Sharpness and not Is_Light_Gpu:
                 interp_y = interp.std.ShufflePlanes(0, vs.GRAY).std.Convolution(
                     matrix=[0, -1, 0, -1, 28, -1, 0, -1, 0], divisor=24
                 )
