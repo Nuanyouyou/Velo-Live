@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <strong>🌐 语言 / Language：</strong> <b>简体中文</b> · <a href="README_TW.md">繁體中文</a> · <a href="README_EN.md">English</a>
+</p>
+
+<p align="center">
   <strong>流帧直播（Velo Live）</strong> 是一款免费开源、跨平台（Windows + Android）的多平台聚合直播与画质增强播放器。<br/>
   双端统一采用温润克制的 <strong>Atelier Cinema 影院美学</strong>，告别杂乱网页与广告干扰，专注直播画面本身。
 </p>
@@ -120,8 +124,8 @@
 
 | 平台 | 文件名 | 说明 |
 | :--- | :--- | :--- |
-| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.7-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」，内置国内加速自动更新 |
-| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.7-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
+| 🖥️ **Windows x64（安装版 · 推荐）** | `Velo-Live-2.3.13-win-x64-setup.exe` | 标准中文向导安装包，首次启动可一键安装补帧引擎或选择「不装补帧（47MB 轻量版）」，内置国内加速自动更新 |
+| 📁 **Windows x64（绿色便携版）** | `Velo-Live-2.3.13-win-x64-portable.zip` | 解压后双击 `Velo.exe` 直接运行，免安装 |
 | 📱 **Android 8.0+（正式签名 APK）** | `Velo-Live-1.5.2-android.apk` | 独立正式签名全架构通用安装包，内置国内加速直下覆盖更新 |
 
 ### ⌨️ PC 端常用快捷键
