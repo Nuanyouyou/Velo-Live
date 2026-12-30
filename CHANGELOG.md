@@ -4,6 +4,13 @@
 
 ---
 
+## [2026-12-30] — 工程规范 — 新增 `SECURITY.md`、`CONTRIBUTING.md` 与 GitHub Actions CI
+
+- 新增中英双语安全策略 [SECURITY.md](SECURITY.md) 与开源贡献指南 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 新增最小自动化 CI 工作流 [.github/workflows/ci.yml](.github/workflows/ci.yml)，覆盖 VapourSynth `.vpy` 语法与 `version.json` 校验、Windows 前端类型构建 + Rust `custom-protocol` 编译与离线单元测试，以及 Android Debug APK 自动化构建检查。
+
+---
+
 ## [2026-12-30] — 文档 — GitHub README 新增简体中文 / 繁體中文 / English 三语切换
 
 - 新增 [README_TW.md](README_TW.md)（地道繁體中文）与 [README_EN.md](README_EN.md)（完整英文说明），并在默认简体中文 [README.md](README.md) 及多语文档顶部加入醒目的三语切换导航栏，同步修正下载表格中的安装包版本号为 `v2.3.13`。

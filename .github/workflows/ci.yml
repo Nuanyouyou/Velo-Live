@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts-and-manifest:
+    name: VapourSynth Scripts & Manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax-check VapourSynth scripts (.vpy)
+        run: python3 -m py_compile VeloLive/backend/runtime_assets/*.vpy
+
+      - name: Validate version.json manifest
+        run: |
+          python3 -c "
+          import json
+          with open('version.json', 'r', encoding='utf-8') as f:
+              data = json.load(f)
+          assert data['pc']['version'], 'Missing pc.version'
+          assert data['android']['version'], 'Missing android.version'
+          print('Manifest OK:', data['pc']['version'], '/', data['android']['version'])
+          "
+
+  pc-windows:
+    name: Windows PC (Frontend + Rust)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: VeloLive/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: VeloLive
+        run: npm ci
+
+      - name: Type-check and build frontend
+        working-directory: VeloLive
+        run: npm run build
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: VeloLive/src-tauri -> target
+
+      - name: Cargo check (custom-protocol)
+        working-directory: VeloLive/src-tauri
+        run: cargo check --features custom-protocol
+
+      - name: Run GPU classification unit tests
+        working-directory: VeloLive/src-tauri
+        run: cargo test --lib classify_nvidia_amd_intel_gpus_accurately -- --nocapture
+
+      - name: Run semver updater unit tests
+        working-directory: VeloLive/src-tauri
+        run: cargo test --lib semver_comparison_works -- --nocapture
+
+  android-debug:
+    name: Android Debug APK (Kotlin + Compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Build Android debug APK
+        working-directory: VeloAndroid
+        run: gradle assembleDebug --no-daemon
